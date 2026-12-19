@@ -64,16 +64,34 @@ function seal(b){
 function markRecord(r,key){
  r.dataset.record=key;r.querySelector('h3')?.setAttribute('tabindex','-1');return r;
 }
-// A state refresh must not close a trace or drop a keyboard user onto a different approval.
+// Restore within the same view and record. If it left the queue, land on an
+// inert heading or filter, never the next approval button.
+const rowFallbacks={queue:'review-landmark','job-list':'job-filter'};
+const openTraces=new Set();
 function focusAnchor(){
- const a=document.activeElement,rec=a?.closest('[data-record]');return rec?{key:rec.dataset.record,tag:a.tagName,text:a.textContent}:null;
+ const focused=document.activeElement, record=focused?.closest('[data-record]');
+ if(!record)return null;
+ const list=record.parentElement.id;
+ return {view:sectionRoute().view,list,key:record.dataset.record,tag:focused.tagName,text:focused.textContent,
+   next:record.nextElementSibling?.dataset.record,previous:record.previousElementSibling?.dataset.record};
 }
-function restoreAnchor(a){
- if(!a)return;
- const rec=[...document.querySelectorAll('[data-record]')].find(r=>r.dataset.record===a.key);
- if(!rec)return;
- const match=[rec,...rec.querySelectorAll('button:not(:disabled),summary,h3')].find(e=>e.tagName===a.tag&&e.textContent===a.text);
- (match||rec.querySelector('h3'))?.focus({preventScroll:true});
+function restoreAnchor(anchor){
+ if(!anchor||anchor.view!==sectionRoute().view)return;
+ const list=$(anchor.list);
+ if(!list||list.closest('[hidden]'))return;
+ const records=[...list.children];
+ const record=records.find(r=>r.dataset.record===anchor.key);
+ if(record){
+   const same=[record,...record.querySelectorAll('button,summary,h3')].find(e=>!e.disabled&&
+     e.tagName===anchor.tag&&(anchor.tag==='SUMMARY'||e.textContent===anchor.text));
+   if(same)same.focus({preventScroll:true});else record.querySelector('h3')?.focus();
+   return;
+ }
+ const fallback=rowFallbacks[anchor.list];
+ if(!fallback)return;
+ const neighbor=(anchor.next&&records.find(r=>r.dataset.record===anchor.next))||
+                (anchor.previous&&records.find(r=>r.dataset.record===anchor.previous));
+ (neighbor?.querySelector('h3')||$(fallback))?.focus();
 }
 const textEmpty=(title,body)=>{const n=el('div',null,'empty');n.append(el('b',title),el('p',body));return n;};
 function button(label,style,fn){const b=el('button',label,'btn '+(style||''));b.type='button';b.disabled=busy;b.addEventListener('click',fn);return b;}
@@ -107,7 +125,12 @@ function checkWorker(){
 }
 function render(){
  const focus=focusAnchor();
- const openTraces=new Set([...document.querySelectorAll('.trace[open]')].map(d=>d.closest('[data-record]').dataset.record));
+ for(const trace of $('job-list').querySelectorAll('.trace')){
+   const key=trace.closest('[data-record]').dataset.record;
+   if(trace.open)openTraces.add(key);else openTraces.delete(key);
+ }
+ const currentTasks=new Set((state.jobs||[]).map(j=>'job-'+j.id));
+ for(const key of openTraces)if(!currentTasks.has(key))openTraces.delete(key);
  const bot=selected();options($('agent'),state.bots,active);$('agent').disabled=!bot||busy;
  $('agent-role').textContent=bot?.role||'Create an agent in Agents to start.';$('memory-name').textContent=bot?.name||'this agent';
  if(memoryOwner!==active||$('memory').value===memorySaved){$('memory').value=bot?.memory||'';memorySaved=$('memory').value;memoryOwner=active;}

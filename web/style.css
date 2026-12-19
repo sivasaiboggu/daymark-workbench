@@ -99,7 +99,7 @@ textarea{resize:vertical;min-height:58px}input,select{min-height:41px}.btn,.inli
 @media(prefers-reduced-motion:no-preference){
   .btn,.roster-pick,.rail a{transition:background-color .16s ease,border-color .16s ease}
   .plot-path{stroke-dasharray:300;stroke-dashoffset:0;animation:route-in .75s ease-out both}.panel:not([hidden])>.section-title{animation:ink-in .18s ease-out}
-  .trace[open] ol,.editor[open] form{animation:ink-in .16s ease-out}
+  .editor[open] form{animation:ink-in .16s ease-out}
   @keyframes route-in{from{stroke-dashoffset:300}to{stroke-dashoffset:0}}@keyframes ink-in{from{transform:translateY(2px);opacity:.55}to{transform:translateY(0);opacity:1}}
 }
 
@@ -116,3 +116,5 @@ textarea{resize:vertical;min-height:58px}input,select{min-height:41px}.btn,.inli
 #task-worker-status:not([data-status=available]){border-color:#dfc898;background:#fff4d8;color:#684e28}
 .editor-setup h3{margin-top:0}.editor-setup a:not(.inline-action){text-decoration:underline}
 .setup h3:focus{outline:2px solid #a55019;outline-offset:4px}.setup h3{scroll-margin-top:24px}
+
+:where([data-record] h3,#review-landmark):focus-visible{outline:2px solid #a55019;outline-offset:4px}

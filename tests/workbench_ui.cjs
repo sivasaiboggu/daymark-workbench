@@ -105,8 +105,19 @@ async function browserPass(browser,origin){
  assert.match(await page.locator('#thread').innerText(),/Local worksheet/);
  assert.equal(await page.locator('#thread-count').innerText(),'2 messages');
  await go('review');await page.locator('#action-title').fill('Release checklist');await page.locator('#action-body').fill('Check install and recovery on Friday.');await submit('action-form');
- await go('chat');assert.equal(await page.locator('#review-total').innerText(),'1');
- await go('review');await page.locator('#queue').getByRole('button',{name:'Approve',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#queue').textContent.includes('Nothing needs approval'));
+ await page.locator('#action-title').fill('Keep the second choice yours');await page.locator('#action-body').fill('Do not decide this proposal while clearing a different one.');await submit('action-form');
+ await go('chat');assert.equal(await page.locator('#review-total').innerText(),'2');
+ await go('review');
+ const first=page.locator('#queue .list-row').filter({hasText:'Release checklist'});
+ await first.getByRole('button',{name:'Approve',exact:true}).focus();
+ await page.keyboard.press('Enter');
+ await page.waitForFunction(()=>document.activeElement.tagName==='H3'&&document.activeElement.textContent==='Keep the second choice yours');
+ await page.keyboard.press('Enter');
+ assert.equal(await page.locator('#queue .list-row').count(),1,'Enter on the next heading must not approve its proposal');
+ const second=page.locator('#queue .list-row').filter({hasText:'Keep the second choice yours'});
+ await second.getByRole('button',{name:'Reject',exact:true}).focus();
+ await page.keyboard.press('Enter');await page.waitForFunction(()=>document.activeElement.id==='review-landmark');
+ assert.match(await page.locator('#queue').innerText(),/Nothing needs approval/);
  await go('notes');assert.match(await page.locator('#notes-list').innerText(),/Check install and recovery/);
  await go('tasks');await page.locator('#job-text').fill('Please check the signed release checklist.');await submit('job-form');
  await page.locator('#job-filter').selectOption('closed');assert.match(await page.locator('#job-list').innerText(),/No matching tasks/);
@@ -118,8 +129,10 @@ async function browserPass(browser,origin){
  const stateRequest=page.waitForResponse(r=>r.url().endsWith('/api/state'),{timeout:12500});await stateRequest;
  await page.waitForFunction(()=>document.activeElement.textContent==='Approve task');
  assert.ok(await pending.locator('.trace').evaluate(d=>d.open),'Trace survives polling');
- await page.keyboard.press('Enter');await page.waitForFunction(()=>document.querySelector('#job-list').textContent.includes('No matching tasks'));
+ await page.keyboard.press('Enter');await page.waitForFunction(()=>document.activeElement.id==='job-filter');
+ assert.match(await page.locator('#job-list').innerText(),/No matching tasks/);
  await page.locator('#job-filter').selectOption('all');await fresh();await page.locator('.job-output').waitFor({timeout:15000});assert.match(await page.locator('.job-output').innerText(),/checklist/i);
+ assert.ok(await pending.locator('.trace').evaluate(d=>d.open),'Task history stays open after the pending filter removes the approved job');
  await go('routines');await page.locator('#routine-title').fill('Friday review');await page.locator('#routine-body').fill('Review launch notes.');await submit('routine-form');
  await page.locator('#routine-list').getByRole('button',{name:'Pause'}).click();await page.locator('#routine-list').getByRole('button',{name:'Resume'}).waitFor();
  await go('log');assert.match(await page.locator('#event-list').innerText(),/Paused/);
@@ -188,7 +201,7 @@ async function taskMotionPass(browser,origin){
  const status=label=>page.locator('#job-list .list-row').filter({hasText:source}).locator('.job-state').filter({hasText:label});
  const refresh=async()=>{
   const response=page.waitForResponse(r=>r.url().endsWith('/api/state'));
-  await page.locator('#refresh').click();await response;
+  await page.locator('#refresh').evaluate(b=>b.click());await response;
   await page.waitForFunction(()=>document.querySelector('#sysmsg').textContent==='Workspace refreshed.');
  };
  const until=async(label)=>{
@@ -212,8 +225,14 @@ async function taskMotionPass(browser,origin){
  await page.getByRole('button',{name:'Approve task'}).click();
  await status('Queued').waitFor();
  await page.waitForFunction(()=>window.taskMarkAnimations.join(',')==='queued');
+ const current=page.locator('#job-list .list-row').filter({hasText:source});
+ await current.locator('summary').click();
+ const previousSummary=await current.locator('summary').innerText();
  stage('running');await until('Running');
  await page.waitForFunction(()=>window.taskMarkAnimations.join(',')==='queued,running');
+ assert.notEqual(await current.locator('summary').innerText(),previousSummary);
+ assert.ok(await current.locator('summary').evaluate(s=>document.activeElement===s),'Focus stays on history when its queue event count changes');
+ assert.ok(await current.locator('.trace').evaluate(d=>d.open));
  assert.equal(await page.locator('#job-announcements').textContent(),'Prepare a brief: Running.');
  await refresh();assert.deepEqual(await log(),['queued','running'],'Unchanged refresh must not repeat motion');
  await page.locator('#job-filter').selectOption('closed');
@@ -235,15 +254,21 @@ async function taskMotionPass(browser,origin){
  stage('done');
  await until('Complete');
  assert.equal(await page.locator('.job-state[data-state="done"]').count(),2);
+ const phone=page.locator('#job-list .list-row').filter({hasText:source});
+ await phone.locator('summary').click();
+ await page.locator('#job-filter').selectOption('pending');
+ await page.locator('#job-filter').selectOption('closed');
+ assert.ok(await phone.locator('.trace').evaluate(d=>d.open),'Task history reopens after filtering at phone width with reduced motion');
  assert.deepEqual(await log(),['queued','running','done'],'Reduced motion must retain states without animation');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.close();
 }
 async function cancelPass(browser,origin){
- const page=await browser.newPage({viewport:{width:320,height:800}});await page.goto(origin+'/#tasks');
+ const page=await browser.newPage({viewport:{width:320,height:800},reducedMotion:'reduce'});await page.goto(origin+'/#tasks');
  const row=page.locator('#job-list .list-row').filter({hasText:'Running keyboard cancellation fixture.'});await row.waitFor();
  const cancel=row.getByRole('button',{name:'Cancel task'});await cancel.focus();await page.keyboard.press('Enter');
  await page.waitForFunction(()=>document.querySelector('#job-list .job-state')?.textContent==='Cancelled');
+ await page.waitForFunction(()=>document.activeElement.matches('#job-list [data-record] h3'));
  assert.equal(await row.locator('.job-output').count(),0);assert.ok(!(await row.innerText()).includes('late result'));await page.close();
 }
 (async()=>{
@@ -251,6 +276,6 @@ async function cancelPass(browser,origin){
  try{const server=await start('live'),paused=await start('paused'),heartbeat=await start('heartbeat'),stages=await start('stage');
  browser=await chromium.launch(process.env.DAYMARK_TEST_BROWSER?{executablePath:process.env.DAYMARK_TEST_BROWSER}:{});
  await browserPass(browser,server);await cancelPass(browser,paused);await connectionPass(browser,heartbeat);await taskMotionPass(browser,stages);
- console.log('Passed: local desk, Worksheet, proposals, task approval/result, refresh focus, history, running cancellation, routines, setup, worker heartbeat expiry, one-shot task motion and responsive routes.');
+ console.log('Passed: local desk, Worksheet, proposals, task approval/result, focus after decisions/refresh, persistent task history, running cancellation, routines, setup, worker heartbeat expiry, one-shot task motion and responsive routes.');
  }finally{await browser?.close();await Promise.all(fixtures.map(clean));rmSync(folder,{recursive:true,force:true});}
 })().catch(err=>{console.error(err);process.exitCode=1});
