@@ -36,6 +36,24 @@ function nav(){
  $('desk-aside').hidden=v!=='chat';document.title=views[v][0]+' · Daymark Workbench';
 }
 const taskStages={pending:'Needs approval',queued:'Queued',running:'Running',done:'Complete',cancelled:'Cancelled',expired:'Expired',failed:'Failed'};
+const jobGlyphs={pending:'M6 1.8 10.2 6 6 10.2 1.8 6Z',queued:'M3 6h6',running:'M4 2.6 8 6l-4 3.4',done:'m2.3 6.2 2.4 2.4 5-5',cancelled:'m3 3 6 6m0-6L3 9',failed:'M6 2.5v4M6 9.5v.1',expired:'M6 3v3l2 1.3M10.5 6a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z'};
+const taskAdvance={pending:['queued','running','done'],queued:['running','done'],running:['done']};
+function taskBadge(job, label, previous, visible){
+ if(previous?.dataset.state===job.status&&previous.textContent===label)return previous;
+ const badge=el('span',null,'job-state');badge.dataset.state=job.status;
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 12 12');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','job-mark');
+ const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',jobGlyphs[job.status]||jobGlyphs.pending);
+ path.setAttribute('pathLength','1');svg.append(path);badge.append(svg,label);
+ // Do not replay status feedback for an initial snapshot, a re-render or a filtered row.
+ if(visible&&taskAdvance[previous?.dataset.state]?.includes(job.status)){
+   requestAnimationFrame(()=>{
+     if(!badge.isConnected||!badge.getClientRects().length||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+     path.animate?.([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:job.status==='done'?220:170,easing:'cubic-bezier(.17,.72,.24,1)'});
+   });
+ }
+ return badge;
+}
 const openTask=s=>s==='queued'||s==='running';
 const groupWeight=s=>s==='pending'?0:openTask(s)?1:2;
 const counted=(n,label)=>n+' '+label+(n===1?'':'s');
@@ -119,13 +137,20 @@ function render(){
  const filter=$('job-filter').value;
  const shown=jobs.filter(j=>filter==='all'||(filter==='running'?openTask(j.status):filter==='closed'?groupWeight(j.status)===2:j.status===filter));
  $('job-total').textContent=filter==='all'?counted(jobs.length,'task'):shown.length+' of '+counted(jobs.length,'task');
+ const visibleTasks=document.body.dataset.view==='tasks'&&sectionRoute().view==='tasks'&&!document.hidden;
+ const previousBadges=new Map([...$('job-list').querySelectorAll('.job-state')].map(b=>[b.closest('[data-record]').dataset.record,b]));
+ const jobAnnouncements=[];
  list('job-list',shown.map(j=>{const name={brief:'Prepare a brief',followups:'Extract follow-ups',digest:'Create a digest','desktop-list':'Private editor · checklist','desktop-order':'Private editor · sorted document'}[j.kind]||j.kind;
  const awaiting=j.status==='pending';
  const actions=[];if(awaiting)actions.push(button('Approve task','',()=>write('/api/job-decision',{bot_id:selected().id,id:j.id,decision:'approve'},'Task approved.')));if(awaiting||j.status==='queued'||j.status==='running')actions.push(button('Cancel task','subtle',()=>write('/api/job-decision',{bot_id:selected().id,id:j.id,decision:'cancel'},'Task cancelled.')));
  const retryDate=j.status==='queued'&&Number.isFinite(j.retry_at)?asDate(j.retry_at):'';
  const status=retryDate?'Retry scheduled · '+retryDate:(j.status||'unknown').replaceAll('_',' ');
  const r=markRecord(row(name,j.text,status+(j.created?' · Created '+asDate(j.created):''),actions),'job-'+j.id);
- const badge=el('span',retryDate?'Retry scheduled':taskStages[j.status]||'Unknown','job-state');badge.dataset.state=j.status;
+ const previous=previousBadges.get(r.dataset.record);
+ const badge=taskBadge(j,retryDate?'Retry scheduled':taskStages[j.status]||'Unknown',previous,visibleTasks);
+ if(visibleTasks&&taskAdvance[previous?.dataset.state]?.includes(j.status)&&j.status!=='queued'){
+   jobAnnouncements.push(name+': '+taskStages[j.status]+'.');
+ }
  r.querySelector('.record').prepend(badge);
  if(Array.isArray(j.history)&&j.history.length){
    const fold=el('details',null,'trace'), events=el('ol');
@@ -136,6 +161,7 @@ function render(){
  if(j.status==='failed'&&j.kind.startsWith('desktop-'))r.querySelector('.record').append(el('p','The private editor did not finish. Check that this Linux host permits local X11 sockets and has a working Xvfb, xauth and Tk installation. No document was returned.','hint'));
  if(j.output){const o=el('div',null,'job-output');o.append(el('b','Result'),el('p',typeof j.output==='string'?j.output:JSON.stringify(j.output,null,2)));if(j.kind.startsWith('desktop-')){o.append(button('Download document','subtle',()=>{const u=URL.createObjectURL(new Blob([j.output+'\n'],{type:'text/plain;charset=utf-8'}));const a=el('a');a.href=u;a.download='daymark-document-'+j.id+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}));}r.querySelector('.record').append(o);}
  return r;}),jobs.length?'No matching tasks.':'No tasks for this agent.',jobs.length?'Choose All tasks to see other stages.':'Add a source below to prepare your first local work order.');
+ if(jobAnnouncements.length)$('job-announcements').textContent=jobAnnouncements.length>3?'Statuses changed for '+counted(jobAnnouncements.length,'visible task')+'.':jobAnnouncements.join(' ');
  list('notes-list',activeOnly(state.notes).slice().reverse().map(n=>row(n.title,n.body,asDate(n.at))),'No notes for this agent yet.','Propose a note in Review and approve it to add it here.');
  list('routine-list',activeOnly(state.routines).map(r=>{const on=!!r.enabled;return markRecord(row(r.title,r.body,(on?'Enabled':'Paused')+' · Every '+r.minutes+' min'+(on?' · Next '+asDate(r.next_due):''),[button(on?'Pause':'Resume','subtle',()=>write('/api/routine-toggle',{id:r.id,enabled:!on},on?'Routine paused.':'Routine resumed.'))]),'routine-'+r.id);}),'No routines for this agent.','Choose a recurring prompt below. Closing the server pauses the scheduler.');
  list('event-list',state.events.slice().sort((a,b)=>Number(b.id)-Number(a.id)).map(e=>row(e.detail,'',asDate(e.at))),'Nothing recorded yet.','Changes to your workspace will appear here.');

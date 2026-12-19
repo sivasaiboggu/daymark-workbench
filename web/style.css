@@ -69,7 +69,10 @@ textarea{resize:vertical;min-height:58px}input,select{min-height:41px}.btn,.inli
 .board-bar{justify-content:flex-start;flex-wrap:wrap;gap:8px;background:#f2f3eb;padding:8px 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .board-bar select{width:auto;max-width:100%;min-height:36px;padding:5px 8px;margin:0;font-size:.83rem}.board-bar .tag{margin-left:auto}
 .job-state{display:inline-flex;align-items:center;gap:5px;width:fit-content;margin-bottom:5px;font-family:var(--mono)}
-.job-state::before{content:'';width:7px;height:7px;flex:none;border-radius:50%;border:1px solid currentColor}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.job-mark{display:block;width:11px;height:11px;flex:none;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.job-mark path{stroke-dasharray:1;stroke-dashoffset:0}
+@media(prefers-reduced-motion:reduce){.job-mark path{stroke-dashoffset:0!important}}
 .job-state[data-state=pending]{color:#674614;background:#fff0c9;border-color:#e5c58c}.job-state[data-state=running],.job-state[data-state=queued]{color:#29514e;background:#ddece7;border-color:#b6cec3}
 .job-state[data-state=done]{color:#325332;background:#e4eddc;border-color:#c4d4b9}.job-state[data-state=failed],.job-state[data-state=expired]{color:#804d38;background:#f6e8df;border-color:#dcbbac}
 .job-output{background:#edf3e6;border-left:2px solid #698763;margin:11px 0 2px;padding:10px 13px}.job-output b{font-size:.77rem;color:#385836}

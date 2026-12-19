@@ -41,6 +41,22 @@ elif mode=='heartbeat':
     # detecting a new heartbeat and then losing it, without needing another host or Xvfb.
     with app.queue._db() as db:
         db.execute("INSERT INTO runner_presence(role,seen) VALUES('private_editor',1002)")
+elif mode=='stage':
+    q=app.queue
+    stage=data/"stage"
+    stage.write_text("hold")
+    i=app.state()["bots"][0]["id"]
+    def stages():
+        lease=None
+        while True:
+            wanted=stage.read_text()
+            if wanted=="running" and lease is None:
+                lease=q._claim()
+            if wanted=="done" and lease is not None:
+                q._finish(lease[0],lease[1],"Fixture output from real queue transition.")
+                lease=None
+            time.sleep(.035)
+    threading.Thread(target=stages,daemon=True).start()
 else:
     q=app.queue
     clock=[int(time.time())]
@@ -154,6 +170,75 @@ async function connectionPass(browser,origin){
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.close();
 }
+async function taskMotionPass(browser,origin){
+ const page=await browser.newPage({viewport:{width:1440,height:900}});
+ await page.addInitScript(()=>{
+  window.taskMarkAnimations=[];
+  const original=Element.prototype.animate;
+  Element.prototype.animate=function(...args){
+   const badge=this.closest('.job-state');
+   if(badge)window.taskMarkAnimations.push(badge.dataset.state);
+   return original.apply(this,args);
+  };
+ });
+ await page.goto(origin+'/#tasks');
+ await page.locator('#agent option').first().waitFor({state:'attached'});
+ const log=()=>page.evaluate(()=>window.taskMarkAnimations.slice());
+ let source;
+ const status=label=>page.locator('#job-list .list-row').filter({hasText:source}).locator('.job-state').filter({hasText:label});
+ const refresh=async()=>{
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/state'));
+  await page.locator('#refresh').click();await response;
+  await page.waitForFunction(()=>document.querySelector('#sysmsg').textContent==='Workspace refreshed.');
+ };
+ const until=async(label)=>{
+   for(let attempt=0;attempt<7;attempt++){
+    if(await status(label).isVisible())return;
+    await refresh();
+   }
+   await status(label).waitFor();
+ };
+ const stage=next=>{
+  const path=join(folder,'stage','stage');writeFileSync(path+'.next',next);require('node:fs').renameSync(path+'.next',path);
+ };
+ const create=async text=>{
+  source=text;
+  await page.locator('#job-text').fill(text);
+  await page.locator('#prepare-task').click();
+  await status('Needs approval').waitFor();
+ };
+ await create('Motion test: queued, running and complete.');
+ assert.deepEqual(await log(),[]);
+ await page.getByRole('button',{name:'Approve task'}).click();
+ await status('Queued').waitFor();
+ await page.waitForFunction(()=>window.taskMarkAnimations.join(',')==='queued');
+ stage('running');await until('Running');
+ await page.waitForFunction(()=>window.taskMarkAnimations.join(',')==='queued,running');
+ assert.equal(await page.locator('#job-announcements').textContent(),'Prepare a brief: Running.');
+ await refresh();assert.deepEqual(await log(),['queued','running'],'Unchanged refresh must not repeat motion');
+ await page.locator('#job-filter').selectOption('closed');
+ assert.equal(await page.locator('.job-state').count(),0);
+ await page.locator('#job-filter').selectOption('all');
+ await status('Running').waitFor();
+ assert.deepEqual(await log(),['queued','running'],'Returning a filtered row must not repeat motion');
+ stage('done');await until('Complete');
+ await page.waitForFunction(()=>window.taskMarkAnimations.join(',')==='queued,running,done');
+ assert.equal(await page.locator('#job-announcements').textContent(),'Prepare a brief: Complete.');
+ assert.ok(await page.locator('.job-state svg').getAttribute('aria-hidden')==='true');
+ assert.match(await page.locator('.job-output').innerText(),/Fixture output/);
+ await page.setViewportSize({width:390,height:850});await page.emulateMedia({reducedMotion:'reduce'});
+ stage('hold');
+ await create('Phone setup with reduced motion.');
+ await page.getByRole('button',{name:'Approve task'}).click();
+ await status('Queued').waitFor();
+ stage('running');await until('Running');
+ stage('done');
+ await until('Complete');
+ assert.equal(await page.locator('.job-state[data-state="done"]').count(),2);
+ assert.deepEqual(await log(),['queued','running','done'],'Reduced motion must retain states without animation');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.close();
+}
 async function cancelPass(browser,origin){
  const page=await browser.newPage({viewport:{width:320,height:800}});await page.goto(origin+'/#tasks');
  const row=page.locator('#job-list .list-row').filter({hasText:'Running keyboard cancellation fixture.'});await row.waitFor();
@@ -163,9 +248,9 @@ async function cancelPass(browser,origin){
 }
 (async()=>{
  let browser;
- try{const server=await start('live'),paused=await start('paused'),heartbeat=await start('heartbeat');
+ try{const server=await start('live'),paused=await start('paused'),heartbeat=await start('heartbeat'),stages=await start('stage');
  browser=await chromium.launch(process.env.DAYMARK_TEST_BROWSER?{executablePath:process.env.DAYMARK_TEST_BROWSER}:{});
- await browserPass(browser,server);await cancelPass(browser,paused);await connectionPass(browser,heartbeat);
- console.log('Passed: local desk, Worksheet, proposals, task approval/result, refresh focus, history, running cancellation, routines, setup, worker heartbeat expiry and responsive routes.');
+ await browserPass(browser,server);await cancelPass(browser,paused);await connectionPass(browser,heartbeat);await taskMotionPass(browser,stages);
+ console.log('Passed: local desk, Worksheet, proposals, task approval/result, refresh focus, history, running cancellation, routines, setup, worker heartbeat expiry, one-shot task motion and responsive routes.');
  }finally{await browser?.close();await Promise.all(fixtures.map(clean));rmSync(folder,{recursive:true,force:true});}
 })().catch(err=>{console.error(err);process.exitCode=1});

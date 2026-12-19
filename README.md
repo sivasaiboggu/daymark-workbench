@@ -10,7 +10,7 @@ A small team of persistent assistants that runs on your computer. Give each team
 
 On **Desk**, select a name in the agent roster or use **Working with** to switch conversations. **Use Worksheet** selects the no-model template and focuses your draft; it does not send anything. **Next decisions** separates proposals across the workspace from tasks waiting for the current agent.
 
-**Tasks** puts work needing approval before running or closed work. Filter its status or open **Task history** to inspect recorded worker transitions. Approvals, cancellation and results use the same local queue as before. The activity timeline and all eight views work at phone widths. Motion follows your device’s reduced-motion setting; the app loads no external graphics, fonts or scripts.
+**Tasks** puts work needing approval before running or closed work. Filter its status or open **Task history** to inspect recorded worker transitions. A visible task’s status mark draws once when a server update advances the task. Motion is skipped with reduced motion, and unchanged refreshes don’t replay it. Approvals, cancellation and results use the same local queue as before. The activity timeline and all eight views work at phone widths. Motion follows your device’s reduced-motion setting; the app loads no external graphics, fonts or scripts.
 
 These interface changes apply to this source checkout. An older Windows release does not update itself.
 
