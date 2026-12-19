@@ -11,8 +11,8 @@ InstallDir "$LOCALAPPDATA\Programs\Daymark Workbench"
 !include "LogicLib.nsh"
 !include "x64.nsh"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DaymarkWorkbench"
-!define MUI_ICON "${RECIPE}/daymark.ico"
-!define MUI_UNICON "${RECIPE}/daymark.ico"
+!define MUI_ICON "${DAYMARK_SETUP_ICON}"
+!define MUI_UNICON "${DAYMARK_SETUP_ICON}"
 VIProductVersion "0.2.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "Daymark Workbench"
 VIAddVersionKey /LANG=1033 "FileDescription" "Daymark Workbench Setup"
@@ -61,7 +61,7 @@ Function un.onInit
 FunctionEnd
 
 Section "Daymark Workbench"
-  !include "${STAGE}/install-files.nsh"
+  !include "${DAYMARK_INSTALL_FILES}"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortCut "$SMPROGRAMS\Daymark Workbench.lnk" "$INSTDIR\runtime\python.exe" '-I -B -X utf8 "$INSTDIR\app\launcher.py"' "$INSTDIR\daymark.ico"
@@ -80,7 +80,7 @@ Function LaunchDaymark
 FunctionEnd
 
 Section "Uninstall"
-  !include "${STAGE}/uninstall-files.nsh"
+  !include "${DAYMARK_UNINSTALL_FILES}"
   Delete "$SMPROGRAMS\Daymark Workbench.lnk"
   DeleteRegKey HKCU "${KEY}"
   Delete "$INSTDIR\Uninstall.exe"

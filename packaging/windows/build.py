@@ -1,6 +1,7 @@
 """Build the 0.2 installer with a pinned PSF embeddable runtime and NSIS 3.11+."""
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -21,6 +22,26 @@ TARGET = "Daymark-Workbench-0.2.0-Windows-x64-Setup.exe"
 
 def win(value):
     return str(value).replace("/", "\\")
+
+
+def compile_path(path):
+    """NSIS compile-time paths follow the builder OS, unlike target install paths."""
+    value = str(path)
+    if any(mark in value for mark in ('"', "\r", "\n", "\0", "${", "$%{")):
+        raise ValueError("Choose a build path without quotes, controls, or NSIS macro syntax.")
+    return value
+
+
+def compiler_args(makensis, flag, stage, recipe, output):
+    definitions = {
+        "DAYMARK_SETUP_ICON": recipe / "daymark.ico",
+        "DAYMARK_INSTALL_FILES": stage / "install-files.nsh",
+        "DAYMARK_UNINSTALL_FILES": stage / "uninstall-files.nsh",
+        "OUTFILE": output,
+    }
+    return [makensis, flag+"V2",
+            *(f"{flag}D{name}={compile_path(path)}" for name, path in definitions.items()),
+            compile_path(recipe / "installer.nsi")]
 
 
 def main():
@@ -68,7 +89,7 @@ def main():
         dirs=set()
         for f in files:
             install.append(f'SetOutPath "{location(f.parent)}"')
-            install.append(f'File "{(bundle/f).as_posix()}"')
+            install.append(f'File "{compile_path(bundle/f)}"')
             uninstall.append(f'Delete "{location(f)}"')
             dirs.update(f.parents)
             manifest.append(hashlib.sha256((bundle/f).read_bytes()).hexdigest()+"  "+f.as_posix())
@@ -78,11 +99,8 @@ def main():
             return "\n".join(items)+"\n"
         (stage/"install-files.nsh").write_text(lines(install),encoding="utf-8")
         (stage/"uninstall-files.nsh").write_text(lines(uninstall),encoding="utf-8")
-        import os
         flag="/" if os.name=="nt" else "-"
-        subprocess.run([a.makensis,flag+"V2",flag+"DRECIPE="+HERE.as_posix(),
-            flag+"DSTAGE="+stage.as_posix(),flag+"DOUTFILE="+output.as_posix(),
-            str(HERE/"installer.nsi")],check=True)
+        subprocess.run(compiler_args(a.makensis, flag, stage, HERE, output),check=True)
         (a.out/"installed-manifest.sha256").write_text(lines(manifest),encoding="utf-8")
         print(hashlib.sha256(output.read_bytes()).hexdigest(),output.name)
 
