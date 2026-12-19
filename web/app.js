@@ -1,0 +1,100 @@
+'use strict';
+const $=id=>document.getElementById(id), views={
+  chat:['Desk','The desk.','A place to think with an agent, then decide what it keeps.'],
+  review:['Review','Your call.','Inspect proposed changes before they enter the workspace.'],
+  tasks:['Tasks','The task board.','Turn supplied text into a local work order, one approved job at a time.'],
+  notes:['Notes','Field notes.','The decisions and details you chose to keep.'],
+  routines:['Routines','A steady rhythm.','Set recurring prompts for the work worth doing again.'],
+  log:['Activity','The record.','See what happened across your workspace and when.'],
+  team:['Agents','Your team.','Give each agent a distinct role and memory.'],
+  settings:['Setup','Under the hood.','Local by default. Cloud only when you choose it.']
+};
+let state={bots:[],messages:[],actions:[],notes:[],routines:[],events:[],providers:{}}, active='', requestCounter=0, loaded=false, busy=false, memoryOwner=null, memorySaved='', jobAttempt=null;
+const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=String(txt);if(cls)e.className=cls;return e};
+const item=(field,id)=>state[field].find(x=>String(x.id)===String(id));
+const selected=()=>item('bots',active);
+const activeOnly=rows=>rows.filter(x=>String(x.bot_id)===String(active));
+const asDate=x=>{if(x==null||x==='')return '';let v=x;if(typeof v==='number'||/^\d+(\.\d+)?$/.test(v)){v=Number(v);if(v<1e12)v*=1000;}const dt=new Date(v);return Number.isNaN(dt.getTime())?'':new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(dt)};
+const msg=(text,err=false)=>{$('sysmsg').textContent=text;$('sysmsg').classList.toggle('error',err)};
+function nav(){const v=Object.hasOwn(views,location.hash.slice(1))?location.hash.slice(1):'chat';for(const k of Object.keys(views))$('view-'+k).hidden=k!==v;document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});$('crumb').textContent=views[v][0];$('heading').textContent=views[v][1];$('subtitle').textContent=views[v][2];document.querySelector('.context').hidden=['log','settings'].includes(v);document.title=views[v][0]+' · Daymark Workbench';}
+const textEmpty=(title,body)=>{const n=el('div',null,'empty');n.append(el('b',title),el('p',body));return n;};
+function button(label,style,fn){const b=el('button',label,'btn '+(style||''));b.type='button';b.disabled=busy;b.addEventListener('click',fn);return b;}
+function row(title,body,meta,buttons=[]){const r=el('div',null,'list-row'), d=el('div',null,'record');d.append(el('h3',title));if(body)d.append(el('p',body));if(meta)d.append(el('small',meta));r.append(d);if(buttons.length){const bar=el('div',null,'line-actions');bar.append(...buttons);r.append(bar);}return r;}
+function list(id,nodes,ttl,empty){$(id).replaceChildren(...(nodes.length?nodes:[textEmpty(ttl,empty)]));}
+function options(select,rows,chosen){select.replaceChildren(...rows.map(b=>{const o=el('option',b.name);o.value=String(b.id);return o;}));if(rows.some(b=>String(b.id)===String(chosen)))select.value=String(chosen);}
+function providerInfo(){const p=$('provider').value, providers=state.providers;$('consent-wrap').hidden=p!=='openai';if(p!=='openai')$('consent').checked=false;$('provider-info').textContent=p==='worksheet'?'Local template, not AI. No internet, model or key required.':p==='openai'?'Cloud model: '+(providers.cloud_model||'not configured')+'. Nothing is sent until you consent and press Send.':'Local inference: '+(providers.local_model||'see Setup')+'. Install the local runtime and model first.';}
+function render(){
+ const bot=selected();options($('agent'),state.bots,active);$('agent').disabled=!bot||busy;
+ $('agent-role').textContent=bot?.role||'Create an agent in Agents to start.';$('memory-name').textContent=bot?.name||'this agent';
+ if(memoryOwner!==active||$('memory').value===memorySaved){$('memory').value=bot?.memory||'';memorySaved=$('memory').value;memoryOwner=active;}
+ const target=$('target-agent');options(target,state.bots.filter(b=>String(b.id)!==String(active)),target.value);
+ const p=state.providers;$('provider').querySelector('[value="openai"]').disabled=!p.cloud_available;if(!p.cloud_available&&$('provider').value==='openai')$('provider').value='ollama';providerInfo();
+ $('model-cmd').textContent=p.local_model?.includes('native GGUF')?'Native GGUF runner configured':'ollama pull '+(p.local_model||'configured-model');$('model-notice').textContent='Configured model: '+(p.local_model||'unknown')+'. A configured name does not verify that the model can run.';$('cloud-setup').textContent=p.cloud_available?'Server credentials configured. Model: '+(p.cloud_model||'configured by your server')+'.':'Cloud is not configured. Optional server setup is documented in the project README.';
+ const count=state.actions.filter(a=>a.status==='pending').length;$('pending-pill').hidden=!count;$('pending-pill').textContent=count;
+ const recent=activeOnly(state.messages).slice().sort((a,b)=>Number(a.id)-Number(b.id));const thr=$('thread');const nearBottom=thr.scrollTop+thr.clientHeight>=thr.scrollHeight-12;
+ list('thread',recent.map(m=>{const d=el('article',null,'msg '+(m.role==='user'?'user':'assistant')),head=el('header');head.append(el('span',m.role==='user'?'You':m.role==='assistant'?(bot?.name||'Agent'):m.role),el('span',asDate(m.at)));d.append(head,el('p',m.content));return d;}),'Your desk is clear.','Start with a question, a short brief, or a decision you want to think through.');
+ if(nearBottom)thr.scrollTop=thr.scrollHeight;
+ const pending=state.actions.filter(a=>a.status==='pending');
+ list('queue',pending.map(a=>{const agency=item('bots',a.bot_id)?.name||'Agent';const dest=item('bots',a.target_bot)?.name||'';return row(a.title,a.body,agency+' · '+(a.kind==='handoff'?'Handoff to '+dest:'Save note')+' · '+asDate(a.at),[button('Approve','',()=>decide(a,'approve')),button('Reject','risk',()=>decide(a,'reject'))]);}),'Nothing needs approval.','Propose a note or handoff below. Review shows pending requests from every agent.');
+ const jobs=activeOnly(state.jobs||[]).slice().reverse();
+ list('job-list',jobs.map(j=>{const name={brief:'Prepare a brief',followups:'Extract follow-ups',digest:'Create a digest'}[j.kind]||j.kind;
+ const awaiting=j.status==='pending';
+ const actions=[];if(awaiting)actions.push(button('Approve task','',()=>write('/api/job-decision',{bot_id:selected().id,id:j.id,decision:'approve'},'Task approved.')));if(awaiting||j.status==='queued'||j.status==='running')actions.push(button('Cancel task','subtle',()=>write('/api/job-decision',{bot_id:selected().id,id:j.id,decision:'cancel'},'Task cancelled.')));
+ const retryDate=j.status==='queued'&&Number.isFinite(j.retry_at)?asDate(j.retry_at):'';
+ const status=retryDate?'Retry scheduled · '+retryDate:(j.status||'unknown').replaceAll('_',' ');
+ const r=row(name,j.text,status+(j.created?' · Created '+asDate(j.created):''),actions);
+ if(j.output){const o=el('div',null,'job-output');o.append(el('b','Result'),el('p',typeof j.output==='string'?j.output:JSON.stringify(j.output,null,2)));r.querySelector('.record').append(o);}
+ return r;}),'No tasks for this agent.','Add a source below to prepare your first local work order.');
+ list('notes-list',activeOnly(state.notes).slice().reverse().map(n=>row(n.title,n.body,asDate(n.at))),'No notes for this agent yet.','Propose a note in Review and approve it to add it here.');
+ list('routine-list',activeOnly(state.routines).map(r=>{const on=!!r.enabled;return row(r.title,r.body,(on?'Enabled':'Paused')+' · Every '+r.minutes+' min'+(on?' · Next '+asDate(r.next_due):''),[button(on?'Pause':'Resume','subtle',()=>write('/api/routine-toggle',{id:r.id,enabled:!on},on?'Routine paused.':'Routine resumed.'))]);}),'No routines for this agent.','Choose a recurring prompt below. Closing the server pauses the scheduler.');
+ list('event-list',state.events.slice().sort((a,b)=>Number(b.id)-Number(a.id)).map(e=>row(e.detail,'',asDate(e.at))),'Nothing recorded yet.','Changes to your workspace will appear here.');
+ list('bot-list',state.bots.map(b=>row(b.name,b.role,b.id===bot?.id?'Active agent':'',[button(b.id===bot?.id?'Open desk':'Work with agent','subtle',()=>{choose(String(b.id));location.hash='chat';})])),'No agents yet.','Create one below to give it a role and a desk.');
+ document.querySelectorAll('form button').forEach(b=>{b.disabled=busy||(!bot&&b.closest('form').id!=='bot-form');});
+}
+async function refresh(){const n=++requestCounter,r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw Error('Could not load the workspace. Check that your Daymark server is running.');const st=await r.json();if(n!==requestCounter)return;for(const k of ['bots','messages','actions','notes','routines','events'])if(!Array.isArray(st[k]))throw Error('The server returned an incomplete workspace.');state={...st,providers:st.providers||{}};if(!selected())active=String(state.bots[0]?.id??'');loaded=true;render();nav();}
+async function checkLocalConnection(){
+ const button=$('check-local'), status=$('check-local-status');
+ if(button.disabled)return;
+ button.disabled=true;
+ status.textContent='Checking local setup…';
+ const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),10000);
+ try{
+  const response=await fetch('/api/providers/check',{cache:'no-store',mode:'same-origin',redirect:'error',signal:controller.signal});
+  if(!response.ok)throw Error('Unable to check local setup. Check that the Daymark server is running and try again.');
+  const result=await response.json();
+  const label={ready:'Setup looks ready',unreachable:'Local service unreachable',model_missing:'Model missing',misconfigured:'Setup incomplete',error:'Check failed',checking:'Check still running'};
+  if(!result||!['ollama','gguf'].includes(result.engine)||!Object.hasOwn(label,result.status))throw Error('The server returned an unexpected setup result. Try again.');
+  const engine=result.engine==='ollama'?'Ollama':'Native GGUF';
+  const detail=typeof result.message==='string'&&result.message.trim();
+  status.textContent=engine+' · '+label[result.status]+'.'+(detail?' '+detail:'');
+ }catch(error){
+  status.textContent=controller.signal.aborted?'The local setup check timed out. Try again.':error instanceof SyntaxError||error instanceof TypeError?'Could not reach the local setup check. Check that the Daymark server is running and try again.':error.message;
+ }finally{
+  clearTimeout(timer);
+  button.disabled=false;
+ }
+}
+async function write(path,data,success,fn){
+ if(!loaded||busy)return;busy=true;render();msg('Working…');let saved=false;
+ try{const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Daymark-Request':'1'},body:JSON.stringify(data)});let result;try{result=await res.json();}catch{result={};}if(!res.ok)throw Error(result.error||result.detail||'The server could not complete this request.');saved=true;if(fn)fn(result);await refresh();msg(success);}
+ catch(e){msg(saved?'Saved, but the workspace could not refresh. Use Refresh to check.':(e.message||'Request failed.'),true);}finally{busy=false;render();}
+}
+function choose(id){if(busy)return;active=id;memoryOwner=null;$('consent').checked=false;render();$('thread').scrollTop=$('thread').scrollHeight;msg('');}
+function decide(a,decision){write('/api/decide',{id:a.id,decision},decision==='approve'?'Request approved.':'Request rejected.');}
+function listenForm(name,fn){$(name).addEventListener('submit',e=>{e.preventDefault();if(!busy&&loaded)fn();});}
+$('agent').addEventListener('change',()=>choose($('agent').value));$('provider').addEventListener('change',providerInfo);
+$('check-local').addEventListener('click',checkLocalConnection);
+$('action-kind').addEventListener('change',()=>{$('target-wrap').hidden=$('action-kind').value!=='handoff';});
+listenForm('chat-form',()=>{const text=$('prompt').value.trim(),provider=$('provider').value;if(!text)return;if(provider==='openai'&&!$('consent').checked){msg('Review and check the cloud consent box before sending.',true);return;}const confirmed=provider==='openai'&&$('consent').checked;$('consent').checked=false;write('/api/chat',{bot_id:selected().id,text,provider,cloud_consent:confirmed},'Reply saved.',()=>{$('prompt').value='';$('consent').checked=false;});});
+listenForm('action-form',()=>{const kind=$('action-kind').value, title=$('action-title').value.trim(),body=$('action-body').value.trim(),target=item('bots',$('target-agent').value);if(kind==='handoff'&&!target){msg('Create a second agent before proposing a handoff.',true);return;}write('/api/actions',{bot_id:selected().id,kind,title,body,...(kind==='handoff'?{target_bot:target.id}:{})},'Proposal added to Review.',()=>{$('action-title').value='';$('action-body').value='';});});
+listenForm('job-form',()=>{const bot_id=selected().id,kind=$('job-kind').value,text=$('job-text').value.trim(),fingerprint=JSON.stringify([bot_id,kind,text]);if(!text)return;
+ if(!jobAttempt||jobAttempt.input!==fingerprint)jobAttempt={input:fingerprint,key:crypto.randomUUID()};
+ write('/api/jobs',{bot_id,kind,text,idempotency_key:jobAttempt.key},'Task prepared for review.',()=>{$('job-form').reset();jobAttempt=null;});
+});
+listenForm('routine-form',()=>write('/api/routines',{bot_id:selected().id,title:$('routine-title').value.trim(),body:$('routine-body').value.trim(),minutes:Number($('minutes').value)},'Routine saved.',()=>{$('routine-form').reset();}));
+listenForm('memory-form',()=>write('/api/memory',{bot_id:selected().id,memory:$('memory').value},'Agent memory saved.',()=>{memoryOwner=null;}));
+listenForm('bot-form',()=>write('/api/bots',{name:$('bot-name').value.trim(),role:$('bot-role').value.trim()},'Agent created.',()=>{$('bot-form').reset();}));
+$('refresh').addEventListener('click',()=>{if(!busy)refresh().then(()=>msg('Workspace refreshed.')).catch(e=>msg(e.message,true));});
+window.addEventListener('hashchange',()=>{nav();msg('');});
+nav();refresh().catch(e=>msg(e.message,true));
+setInterval(()=>{if(!busy&&document.visibilityState==='visible'&&['#routines','#review','#tasks','#log'].includes(location.hash))refresh().catch(()=>{});},10000);

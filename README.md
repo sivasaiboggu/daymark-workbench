@@ -1,2 +1,83 @@
-# daymark-workbench
-Local-first bot workbench with approved jobs, private memory, and optional self-hosted workers.
+# Daymark Workbench
+
+A small team of persistent assistants that runs on your computer. Give each teammate a role and a short memory, ask for a draft, and review local notes or handoffs before they reach another teammate. No accounts, pricing tiers, subscriptions, or required remote API keys.
+
+**Single-user local preview, not a hosted service.** Inspired by [Rakazo](https://rakazo.com/about/), built independently. There is no automatic desktop control or general-purpose execution tool. This is not a claim of full Rakazo parity.
+
+![Review a proposed teammate handoff or note before it is saved](docs/workspace.png)
+
+## What changed in the second preview
+
+- A worker interruption no longer means an immediate restart or a stuck job. Approved jobs wait before retrying, keep their retry schedule after a restart, and stop at their deadline or after three starts. Cancelling a job also invalidates a late worker result. The Tasks view shows when a retry is scheduled and keeps active approvals visible even when newer jobs fill the history.
+- **Setup → Check local connection** reports whether the local service is reachable, whether the selected Ollama model is installed, or whether the native model files are misconfigured. The check does not generate a reply or contact OpenAI. Native “ready” checks the files; an actual chat checks inference.
+- The [private Linux VM profile](deploy/README.md) starts without cloud credentials and exposes Daymark only to the VM’s loopback address. It is designed for one trusted operator over SSH, not public access or a separate computer per bot.
+
+## Start now with Python
+
+Requires Python **3.10 or later**. No Python packages are required for the core app.
+
+```sh
+python3 server.py
+```
+
+On Windows, use `py -3 server.py`. Open **http://127.0.0.1:4867** on the same computer. Workspace state lives in `~/.daymark-workbench/workbench.sqlite3`; the task computer uses a sibling `workbench-jobs.sqlite3`. Use `--data DIRECTORY` or `--port PORT` to choose alternatives.
+
+1. Choose a teammate or create one with a role. Save any memory you want that teammate to use.
+2. **Local model** is the default. Install [Ollama](https://ollama.com/download), run `ollama pull qwen2.5:0.5b`, and keep Ollama running. An initial model download requires internet; ordinary local chat needs no account or billed model service. Local compute, storage and power are yours. This small baseline trades quality for lighter hardware; set `DAYMARK_LOCAL_MODEL` to a different locally installed tag for stronger responses.
+3. To try the workspace **without downloading any model**, explicitly select **Worksheet**. It turns entered lines into a checklist using local rules. It does not call or imitate an LLM.
+4. Save a proposal, see exactly what is being saved or handed off, then approve or decline it. Scheduled routines create review requests; they do not silently approve work or spend cloud credit.
+
+## Optional: bring your OpenAI API key
+
+Configure the trusted server environment, not the browser, with `OPENAI_API_KEY` and `OPENAI_MODEL` (an ID available to your API project), then restart. Select OpenAI in the chat menu and consent to the specific send. That sends the selected teammate's role, saved memory, the six most recent messages in that bot's thread (bounded excerpts), and the current prompt to OpenAI. Other teammates' threads are not sent. The app requests no response storage; this is not a promise of zero provider-side retention. Provider charges and terms apply. Local failures never automatically reroute to the cloud. The key is not returned to the UI, placed in SQLite, or committed.
+
+## Optional: start a Docker Compose workspace
+
+```sh
+docker compose up -d --build
+docker compose exec ollama ollama pull qwen2.5:0.5b
+```
+
+Open http://127.0.0.1:4867 on the host. The app port is published on loopback only; the Ollama API is not published. The named volumes hold your local database and model files. `docker compose down` stops the services without erasing volumes. Set model/provider environment values explicitly before starting if you want cloud use. Docker was not installed in the build environment, so this path is supplied but not runtime-tested.
+
+For an existing Linux VM, use the [private, no-cloud-key profile and SSH guide](deploy/README.md) instead. No VM is included, and the Compose policy is tested separately from container runtime.
+
+## Optional: local GGUF engine (no Ollama daemon)
+
+The `native/` helper is an original CPU-only one-shot interface to [llama.cpp](https://github.com/ggml-org/llama.cpp). It accepts a question through standard input, never invokes a shell, and has no network tools. This adapter expects the Qwen2.5 Instruct chat template; it does not detect arbitrary model formats. A model and llama.cpp are **not** bundled. The preview was compiled with llama.cpp revision `60199339bcff9092dd7273d371b52308c85a92de` and tested with Qwen2.5-0.5B-Instruct Q4_K_M.
+
+```sh
+cmake -S native -B build -DLLAMA_CPP_SOURCE=/absolute/path/to/llama.cpp
+cmake --build build --config Release --target daymark-gguf
+```
+
+Set `DAYMARK_GGUF_RUNNER` to the trusted absolute path of the built executable and `DAYMARK_GGUF_FILE` to your Qwen2.5-Instruct GGUF file, then start the server. With both set, the **Local model** choice uses the native engine instead of Ollama. A simple single-turn prompt was run with actual Qwen weights; no hosted model or API key was used. The native engine starts afresh per message; long contexts are bounded and very long turns will be refused.
+
+## What is implemented
+
+| Area | Current behavior |
+| --- | --- |
+| Teammates | Create named roles, maintain per-bot memory and separate persistent conversations. |
+| Review queue | Save notes or hand off to a different teammate after one explicit approval. Rejected requests cannot run; concurrent double-approval cannot duplicate a note. |
+| Routines | Create, pause, and resume fixed-interval reminders. A server tick checks roughly every three seconds. Stopping the server stops the scheduler; one catch-up request per overdue routine is created on restart, not one per missed interval. |
+| Task computer | Submit pasted text for a brief, follow-up extraction, or a reading digest. Review before dispatch. The typed worker processes only these fixed local transforms, persists job state and records cancellation/expiry. An abandoned lease has a bounded delayed retry; restarts do not reset it. It is not a web browser or a shell. See [worker guide](typed_runner/README.md). |
+| History | A local activity journal records creations and decisions, not provider credentials. It is not a tamper-resistant audit system. |
+| Providers | Free local Ollama or optional native Qwen GGUF; server-side OpenAI BYOK; separate no-model worksheet command. |
+| Safety boundary | All durable actions are local. The model returns plain text and cannot call tools, read system files, send email, charge a card, navigate websites, or run commands. |
+| Scope | Single-owner browser app. Not a multi-tenant service; no synchronized native phone/desktop clients, OAuth connectors, team accounts, browser recording, general shell, voice meetings, or marketplace are claimed. |
+
+## Data and operation
+
+Keep this service on loopback on a trusted single-user computer; **do not expose it on a public interface or reverse proxy**. Host/origin checks and a custom JSON request header protect ordinary browser writes, not from other users or software already on the same machine. There is no authentication and no at-rest database encryption. Notes, memories, prompts and replies are saved locally. Back up the database with the server stopped. Nothing runs after the process exits. No analytics, remote fonts, tracking scripts or automatically downloaded models.
+
+## Tests
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+The backend suites exercise real localhost HTTP, persistence, bot-scoped context, single-use approvals, scheduled catch-up, provider payloads, local-model diagnostics, crash recovery, retry delays and failure handling. The authenticated cloud adapter is tested with fixtures; no paid API call was made. See [Ollama chat documentation](https://docs.ollama.com/api/chat) and [the OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses/create). The model and inference libraries carry their own licenses.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Daymark is not a Rakazo fork or an official Rakazo edition.

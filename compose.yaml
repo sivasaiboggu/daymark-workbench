@@ -1,0 +1,21 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:4867:4867"
+    environment:
+      DAYMARK_CONTAINER: "1"
+      DAYMARK_LOCAL_MODEL: "${DAYMARK_LOCAL_MODEL:-qwen2.5:0.5b}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      OPENAI_MODEL: "${OPENAI_MODEL:-}"
+    volumes:
+      - daymark-data:/data
+    depends_on:
+      - ollama
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - daymark-models:/root/.ollama
+volumes:
+  daymark-data:
+  daymark-models:

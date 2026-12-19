@@ -1,0 +1,10 @@
+Daymark Workbench
+An independent, local-first project released under the Apache License, Version 2.0.
+
+Product reference: Rakazo, by Inbox Zero Inc. https://github.com/elie222/rakazo
+Daymark is not affiliated with or endorsed by Rakazo. No Rakazo source files,
+artwork, hosted connections, or bundled third-party importers are distributed here.
+Rakazo maintains its own LICENSE and NOTICE in its upstream repository.
+
+No model weights or inference runtime are distributed in this project.
+Ollama, llama.cpp and downloadable models retain their respective upstream licenses.
