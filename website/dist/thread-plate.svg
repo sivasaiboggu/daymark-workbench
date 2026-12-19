@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 434" fill="none">
+  <title>Technical illustration of a routed Daymark workflow</title>
+  <desc>Four local job stages are connected by an original red thread: supplied text, review, approved queue, and a recorded result.</desc>
+  <defs>
+    <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".75" fill="#abb1a4" opacity=".54"/></pattern>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v5" stroke="#769384" stroke-width=".7" opacity=".38"/></pattern>
+    <linearGradient id="paper" x1="0" x2="1" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fffef8"/><stop offset="1" stop-color="#f4f0e2"/></linearGradient>
+    <filter id="soft" x="-25%" y="-28%" width="155%" height="165%"><feDropShadow dy="5" dx="2" stdDeviation="6" flood-color="#212f28" flood-opacity=".1"/></filter>
+    <style>.label{font:600 13px ui-monospace,monospace;letter-spacing:.075em;fill:#3f5148}.display{font:600 20px system-ui,sans-serif;letter-spacing:-.055em;fill:#223a2e}.meta{font:500 10px ui-monospace,monospace;letter-spacing:.06em;fill:#52655b}.tiny{font:650 11px system-ui,sans-serif;fill:#4b5d51}.fiber{stroke:#a33e39;stroke-linecap:round;stroke-linejoin:round}</style>
+  </defs>
+  <path d="M1 1h574v432H1z" fill="url(#dots)"/>
+  <g stroke="#b4c3b7" stroke-width=".65">
+    <path d="M17 56h542M17 391h542m-472-366v384m404-384v384" stroke-dasharray="3 5" opacity=".74"/>
+    <path d="M31 49v14m-7-7h14m504-7v14m-7-7h14M31 384v14m-7-7h14m504-7v14m-7-7h14"/>
+    <circle cx="297" cy="202" r="117"/><circle cx="297" cy="202" r="131" stroke-dasharray="2 5"/><circle cx="297" cy="202" r="146" stroke-dasharray="2 6" opacity=".61"/>
+    <path d="M120 202h353M297 29v346" stroke-dasharray="1 5"/>
+  </g>
+  <g transform="translate(28 37)"><text class="meta">DAYMARK WORKBENCH</text></g>
+  <g transform="translate(478 37)"><text class="meta">PLATE 01</text></g>
+  <g filter="url(#soft)">
+    <rect x="61" y="74" width="161" height="97" rx="8" fill="#e1e5d8" stroke="#bcc7ba" transform="rotate(-7 140 120)"/>
+    <rect x="58" y="73" width="161" height="97" rx="8" fill="url(#paper)" stroke="#bec9b8" transform="rotate(-3 140 120)"/>
+    <rect x="54" y="68" width="161" height="97" rx="8" fill="url(#paper)" stroke="#bcc8b8"/>
+    <text x="69" y="92" class="label">01 / INPUT</text>
+    <text x="69" y="117" class="display">Meeting notes</text>
+    <path d="M70 133h102m-102 8h73m-73 8h88" stroke="#8da292" stroke-width="1.7" stroke-linecap="round"/>
+    <path d="M178 70h25v21h-25z" fill="url(#hatch)" stroke="#dde3d6"/>
+    <rect x="370" y="110" width="166" height="102" rx="8" fill="#e9dbce" stroke="#cdb5a9" transform="rotate(6 450 157)"/>
+    <rect x="365" y="105" width="168" height="105" rx="8" fill="#fffff9" stroke="#cdb5a9"/>
+    <path d="M366 144h167" stroke="#e7d6c8"/>
+    <text x="380" y="129" class="label">02 / REVIEW</text>
+    <rect x="379" y="156" width="83" height="19" rx="4" fill="#f2ddd3"/>
+    <text x="388" y="169" class="tiny" style="fill:#82332c">Needs review</text>
+    <path d="M380 188h84m-84 6h60" stroke="#bcaaa1" stroke-width="1.7" stroke-linecap="round"/>
+    <g stroke="#a33e39" opacity=".89" transform="translate(494 171) rotate(-13)">
+      <circle r="21" stroke-width="1.5"/><circle r="16.7" stroke-dasharray="1 3"/><path d="m-6 0 4 4 9-9" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <rect x="229" y="213" width="142" height="81" rx="8" fill="#e6eae0" stroke="#bec8b9" transform="rotate(4 301 252)"/>
+    <rect x="225" y="209" width="146" height="85" rx="8" fill="#f8fbf2" stroke="#a6bba9"/>
+    <text x="240" y="233" class="label">03 / QUEUE</text>
+    <text x="240" y="255" class="display">Local worker</text>
+    <path d="M241 275h85" stroke="#a8b9a9" stroke-width="4" stroke-linecap="round"/>
+    <path d="M241 275h49" stroke="#607e67" stroke-width="4" stroke-linecap="round"/>
+    <path d="M339 275h15" stroke="#a8b9a9" stroke-width="4" stroke-linecap="round"/>
+    <rect x="60" y="309" width="166" height="78" rx="8" fill="#dce8db" stroke="#a4b9a6" transform="rotate(-4 142 347)"/>
+    <rect x="56" y="303" width="175" height="82" rx="8" fill="#fbfbf0" stroke="#a4b9a6"/>
+    <text x="71" y="328" class="label">04 / RESULT</text>
+    <text x="71" y="351" class="display">Two follow-ups</text>
+    <path d="m72 366 2.5 2.5 5-5m4 3h61m5-3h20" stroke="#64856a" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+  <g stroke="#719182" opacity=".6"><circle cx="487" cy="299" r="40"/><circle cx="487" cy="299" r="34" stroke-dasharray="1.5 4"/><path d="M450 299h74m-37-37v74"/><path fill="#5f806f" d="m487 271 6.2 21.8L515 299l-21.8 6.2-6.2 21.8-6.2-21.8-21.8-6.2 21.8-6.2z"/><circle cx="487" cy="299" r="5.5" fill="#f1eddd"/></g>
+  <text x="438" y="372" class="meta">LOCAL ROUTE</text>
+  <text x="26" y="414" class="meta">TRACE / DM–02</text><text x="434" y="414" class="meta">NOT TO SCALE</text>
+</svg>

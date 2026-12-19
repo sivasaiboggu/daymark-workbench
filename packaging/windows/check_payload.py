@@ -1,6 +1,7 @@
 """Check extracted EXE files and smoke the delivered app offline (host Python)."""
 import argparse,hashlib,http.client,json,os,socket,struct,subprocess,sys,tempfile,time,zipfile
 from pathlib import Path
+from build import TARGET
 def call(port,path,post=None,headers=None):
     c=http.client.HTTPConnection("127.0.0.1",port,timeout=3)
     try:
@@ -67,7 +68,7 @@ def main():
         b=exe.read_bytes();hdr=struct.unpack_from("<I",b,0x3c)[0]
         assert b[hdr:hdr+4]==b"PE\0\0",exe
         return struct.unpack_from("<H",b,hdr+4)[0]
-    setup=a.dist/"Daymark-Workbench-0.2.0-Windows-x64-Setup.exe"
+    setup=a.dist/TARGET
     assert machine(setup)==0x014C,setup
     for f in ("python.exe","python314.dll","_sqlite3.pyd","sqlite3.dll"):
         assert machine(d/"runtime"/f)==0x8664, f

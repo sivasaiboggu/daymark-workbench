@@ -1,0 +1,125 @@
+// Optional browser regression. Requires Playwright and its Chromium, not a cloud model.
+// Run from anywhere: node tests/workbench_ui.cjs
+const {chromium} = require('playwright');
+const assert = require('node:assert/strict');
+const {spawn} = require('node:child_process');
+const {mkdtempSync, rmSync} = require('node:fs');
+const {tmpdir} = require('node:os');
+const {join, resolve} = require('node:path');
+const {once} = require('node:events');
+const {createInterface} = require('node:readline');
+
+const root = resolve(__dirname,'..');
+const python = process.env.DAYMARK_TEST_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+const folder = mkdtempSync(join(tmpdir(),'daymark-browser-'));
+const fixtures = [];
+// A paused worker makes the running/cancel race deterministic. This is still the real queue,
+// HTTP handler and SQLite store. The ordinary server below separately computes a real result.
+const fixture = `
+import sys, time, threading
+from pathlib import Path
+from server import Workbench, Models, ThreadingHTTPServer, handler
+live=sys.argv[2]=='live'
+data=Path(sys.argv[1]);data.mkdir()
+models=Models(probe=lambda url: {"models":[]})
+app=Workbench(data/"workbench.sqlite3",models=models)
+if live:
+    def run():
+        while True:
+            app.tick()
+            app.queue.run_one()
+            time.sleep(.1)
+    threading.Thread(target=run,daemon=True).start()
+else:
+    q=app.queue
+    clock=[int(time.time())]
+    q.clock=lambda:clock[0]
+    i=app.state()["bots"][0]["id"]
+    j=q.submit(i,"digest","Running keyboard cancellation fixture.","browser-running-01")
+    q.decide(i,j["id"],"approve")
+    lease=q._claim()
+    original=q.decide
+    def decide(owner,key,decision):
+        result=original(owner,key,decision)
+        if key==j["id"] and decision=="cancel":
+            assert q._finish(lease[0],lease[1],"late result was accepted") is None
+        return result
+    q.decide=decide
+http=ThreadingHTTPServer(("127.0.0.1",0),handler(app))
+print(http.server_port,flush=True);http.serve_forever()
+`;
+async function start(label){
+ const env=Object.fromEntries(Object.entries(process.env).filter(([k])=> !k.startsWith('DAYMARK_')&&!k.startsWith('OPENAI_')&&!k.startsWith('OLLAMA_')));
+ const p=spawn(python,['-B','-u','-c',fixture,join(folder,label),label],{cwd:root,env,stdio:['ignore','pipe','inherit']});fixtures.push(p);
+ const lines=createInterface({input:p.stdout});
+ const port=await Promise.race([once(lines,'line').then(([x])=>x),once(p,'exit').then(([code])=>{throw Error('Daymark test fixture exited: '+code);})]);
+ return 'http://127.0.0.1:'+Number(port);
+}
+async function clean(p){if(p.exitCode!==null||p.signalCode!==null)return;const done=once(p,'exit');p.kill();await done;}
+async function browserPass(browser,origin){
+ const page=await browser.newPage({viewport:{width:1440,height:900}}),faults=[],calls=[];
+ page.on('pageerror',e=>faults.push(e.message));
+ await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==origin){faults.push('Unexpected request to '+u.origin);return r.abort();}calls.push([r.request().method(),u.pathname]);return r.continue();});
+ await page.goto(origin);
+ await page.locator('#agent option').first().waitFor({state:'attached'});
+ const go=async v=>{await page.locator('nav a[href="#'+v+'"]').click();await page.locator('#view-'+v).waitFor({state:'visible'});};
+ const submit=async id=>{const done=page.waitForResponse(r=>r.request().method()==='POST');await page.locator('#'+id+' button').click();assert.equal((await done).status(),200);await page.waitForFunction(()=>!document.querySelector('#send').disabled);};
+ const fresh=async()=>{const done=page.waitForResponse(r=>r.url().endsWith('/api/state'));await page.locator('#refresh').click();await done;await page.waitForFunction(()=>document.querySelector('#sysmsg').textContent==='Workspace refreshed.');};
+ assert.equal(await page.locator('#provider').inputValue(),'ollama');
+ assert.equal(await page.locator('#provider option[value=openai]').evaluate(e=>e.disabled),true, await page.locator('#sysmsg').innerText());
+ const desk=page.locator('#desk-roster');
+ await desk.getByRole('button',{name:'Draft desk'}).click();
+ assert.match(await page.locator('#agent-role').innerText(),/Refine writing/);
+ await page.getByRole('button',{name:'Use Worksheet'}).click();
+ assert.equal(await page.locator('#provider').inputValue(),'worksheet');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'prompt');
+ assert.ok(!calls.some(([m])=>m==='POST'),'Worksheet selector must not send text');
+ await page.locator('#prompt').fill('List the fixes to check before Friday.');await submit('chat-form');
+ assert.match(await page.locator('#thread').innerText(),/Local worksheet/);
+ assert.equal(await page.locator('#thread-count').innerText(),'2 messages');
+ await go('review');await page.locator('#action-title').fill('Release checklist');await page.locator('#action-body').fill('Check install and recovery on Friday.');await submit('action-form');
+ await go('chat');assert.equal(await page.locator('#review-total').innerText(),'1');
+ await go('review');await page.locator('#queue').getByRole('button',{name:'Approve',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#queue').textContent.includes('Nothing needs approval'));
+ await go('notes');assert.match(await page.locator('#notes-list').innerText(),/Check install and recovery/);
+ await go('tasks');await page.locator('#job-text').fill('Please check the signed release checklist.');await submit('job-form');
+ await page.locator('#job-filter').selectOption('closed');assert.match(await page.locator('#job-list').innerText(),/No matching tasks/);
+ await page.locator('#job-filter').selectOption('pending');
+ const pending=page.locator('#job-list .list-row').first(),approve=pending.getByRole('button',{name:'Approve task'});
+ assert.match(await pending.locator('.job-state').textContent(),/Needs approval/);
+ await pending.locator('summary').click();await approve.focus();
+ // Refresh via the periodic timer, without clicking away from the approval control.
+ const stateRequest=page.waitForResponse(r=>r.url().endsWith('/api/state'),{timeout:12500});await stateRequest;
+ await page.waitForFunction(()=>document.activeElement.textContent==='Approve task');
+ assert.ok(await pending.locator('.trace').evaluate(d=>d.open),'Trace survives polling');
+ await page.keyboard.press('Enter');await page.waitForFunction(()=>document.querySelector('#job-list').textContent.includes('No matching tasks'));
+ await page.locator('#job-filter').selectOption('all');await fresh();await page.locator('.job-output').waitFor({timeout:15000});assert.match(await page.locator('.job-output').innerText(),/checklist/i);
+ await go('routines');await page.locator('#routine-title').fill('Friday review');await page.locator('#routine-body').fill('Review launch notes.');await submit('routine-form');
+ await page.locator('#routine-list').getByRole('button',{name:'Pause'}).click();await page.locator('#routine-list').getByRole('button',{name:'Resume'}).waitFor();
+ await go('log');assert.match(await page.locator('#event-list').innerText(),/Paused/);
+ await go('settings');assert.ok(!calls.some(([,p])=>p==='/api/providers/check'));
+ await page.locator('#check-local').click();await page.waitForFunction(()=>document.querySelector('#check-local-status').textContent.includes('Model missing'));assert.deepEqual(calls.filter(([,p])=>p==='/api/providers/check'),[['GET','/api/providers/check']]);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ for(const width of [390,320]){
+  await page.setViewportSize({width,height:800});
+  for(const section of ['chat','review','tasks','notes','routines','log','team','settings']){
+   await go(section);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),section+' overflows at '+width);
+   assert.equal(await page.locator('.plot-path').evaluate(e=>getComputedStyle(e).animationName),'none');
+  }
+ }
+ assert.deepEqual(faults,[]);await page.close();
+}
+async function cancelPass(browser,origin){
+ const page=await browser.newPage({viewport:{width:320,height:800}});await page.goto(origin+'/#tasks');
+ const row=page.locator('#job-list .list-row').filter({hasText:'Running keyboard cancellation fixture.'});await row.waitFor();
+ const cancel=row.getByRole('button',{name:'Cancel task'});await cancel.focus();await page.keyboard.press('Enter');
+ await page.waitForFunction(()=>document.querySelector('#job-list .job-state')?.textContent==='Cancelled');
+ assert.equal(await row.locator('.job-output').count(),0);assert.ok(!(await row.innerText()).includes('late result'));await page.close();
+}
+(async()=>{
+ let browser;
+ try{const server=await start('live'),paused=await start('paused');
+ browser=await chromium.launch(process.env.DAYMARK_TEST_BROWSER?{executablePath:process.env.DAYMARK_TEST_BROWSER}:{});
+ await browserPass(browser,server);await cancelPass(browser,paused);
+ console.log('Passed: local desk, Worksheet, proposals, task approval/result, refresh focus, history, running cancellation, routines, setup and responsive routes.');
+ }finally{await browser?.close();await Promise.all(fixtures.map(clean));rmSync(folder,{recursive:true,force:true});}
+})().catch(err=>{console.error(err);process.exitCode=1});

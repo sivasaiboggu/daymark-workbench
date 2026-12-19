@@ -1,4 +1,4 @@
-DAYMARK WORKBENCH 0.2  |  WINDOWS x64 PREVIEW
+DAYMARK WORKBENCH 0.2.1  |  WINDOWS x64 PREVIEW
 
 Download and run the EXE. Setup installs for your Windows account, without
 admin access or changes to PATH. This build is unsigned. You can choose Open

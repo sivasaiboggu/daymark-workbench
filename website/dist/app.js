@@ -33,6 +33,7 @@
 
   const reduced=()=>root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function runMotion(el, frames, options) {
+    if(root.DaymarkStory){root.DaymarkStory.animate(el,frames,options);return;}
     if (!el || reduced() || typeof root.Motion?.animate!=="function")return;
     try {root.Motion.animate(el,frames,options);}catch(_){/* Visual effects never gate the controls. */}
   }
@@ -55,13 +56,24 @@
     q("advance").textContent=action+" →";next=nextStep;other=otherStep;q("decline").hidden=!other;q("decline").textContent=other==="cancel"?"Cancel job":"Decline";q("reset").hidden=!(current==="review"||current==="queue");
     all("[data-case]").forEach((b,i)=>{b.classList.toggle("current",i===active);b.setAttribute("aria-pressed",String(i===active));});
     all("[data-step]").forEach((n,i)=>{if(i===index)n.setAttribute("aria-current","step");else n.removeAttribute("aria-current");n.setAttribute("data-done",String(i<index));});
-    if(animate)runMotion(q("sample-content"),{opacity:[0.69,1],y:[6,0]},{duration:.22,ease:"easeOut"});
+
+    const workshop=q("workbench");
+    workshop.setAttribute("data-task-stage",String(index));
+    workshop.setAttribute("data-task-state",current);
+    if(animate){
+      runMotion(q("sample-content"),{opacity:[0.64,1],y:[8,0]},{duration:.29,ease:"easeOut"});
+      if(root.DaymarkStory){
+        runMotion(q("phase"),{scale:[.92,1.04,1]},{duration:.32,ease:"easeInOut"});
+        runMotion(all("[data-step]")[index],{x:[-3,0],opacity:[.55,1]},{duration:.23,ease:"easeOut"});
+      }
+    }
   }
   all("[data-case]").forEach((b,i)=>b.addEventListener("click",()=>{active=i;current="draft";render();}));
   q("advance").addEventListener("click",()=>{current=step(current,next);render();});
   q("decline").addEventListener("click",()=>{current=step(current,other);render();q("advance").focus();});
   q("reset").addEventListener("click",()=>{current="draft";render();q("advance").focus();});
   render(false);
+  if(root.DaymarkStory)return;
   runMotion(all(".hero-intro")[0],{opacity:[.65,1],y:[8,0]},{duration:.35,ease:"easeOut"});
   runMotion(all(".window")[0],{opacity:[.72,1],y:[15,0]},{duration:.45,delay:.09,ease:"easeOut"});
   if(!reduced() && root.IntersectionObserver){

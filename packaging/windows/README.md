@@ -10,10 +10,10 @@ Supply --runtime PATH for an offline build, and --makensis PATH for an explicitl
 
 Verify clean install, loopback and uninstallation in a disposable native Windows x64 account, with no pre-existing Daymark installation:
 
-    powershell -File packaging/windows/smoke.ps1 -Setup dist/Daymark-Workbench-0.2.0-Windows-x64-Setup.exe
+    powershell -File packaging/windows/smoke.ps1 -Setup dist/Daymark-Workbench-0.2.1-Windows-x64-Setup.exe
 
 The script checks installer exit status, Start menu target/args, uninstall registration, real embedded interpreter/SQLite, Worksheet, local-only listener, uninstallation and data retention; it does not open a browser or use a cloud model. An interactive check should also confirm the optional Finish checkbox and Windows default browser. To independently inspect the published binary on Linux, run 7-Zip's test and extract it into a new directory, then:
 
-    python packaging/windows/check_payload.py --extracted extracted --dist dist --source-zip Daymark-Workbench-0.2-Source.zip --runtime python-3.14.11-embed-amd64.zip
+    python packaging/windows/check_payload.py --extracted extracted --dist dist --source-zip Daymark-Workbench-0.2.1-Source.zip --runtime python-3.14.11-embed-amd64.zip
 
 The extraction smoke runs the bundled *application files* with the host interpreter. It is not a substitute for a native Windows run. No inference model or external API is exercised.

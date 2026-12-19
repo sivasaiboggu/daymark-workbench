@@ -1,13 +1,13 @@
 'use strict';
 const $=id=>document.getElementById(id), views={
-  chat:['Desk','The desk.','A place to think with an agent, then decide what it keeps.'],
-  review:['Review','Your call.','Inspect proposed changes before they enter the workspace.'],
+  chat:['Desk','The desk.','Choose an agent, work through an idea, and decide what to keep.'],
+  review:['Review','Review desk.','Check proposed notes and handoffs from every agent before anything is saved.'],
   tasks:['Tasks','The task board.','Turn supplied text into a local work order, one approved job at a time.'],
   notes:['Notes','Field notes.','The decisions and details you chose to keep.'],
   routines:['Routines','A steady rhythm.','Set recurring prompts for the work worth doing again.'],
   log:['Activity','The record.','See what happened across your workspace and when.'],
   team:['Agents','Your team.','Give each agent a distinct role and memory.'],
-  settings:['Setup','Under the hood.','Local by default. Cloud only when you choose it.']
+  settings:['Setup','Connections.','Local by default. Cloud only when you choose it.']
 };
 let state={bots:[],messages:[],actions:[],notes:[],routines:[],events:[],providers:{}}, active='', requestCounter=0, loaded=false, busy=false, memoryOwner=null, memorySaved='', jobAttempt=null;
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=String(txt);if(cls)e.className=cls;return e};
@@ -16,7 +16,41 @@ const selected=()=>item('bots',active);
 const activeOnly=rows=>rows.filter(x=>String(x.bot_id)===String(active));
 const asDate=x=>{if(x==null||x==='')return '';let v=x;if(typeof v==='number'||/^\d+(\.\d+)?$/.test(v)){v=Number(v);if(v<1e12)v*=1000;}const dt=new Date(v);return Number.isNaN(dt.getTime())?'':new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(dt)};
 const msg=(text,err=false)=>{$('sysmsg').textContent=text;$('sysmsg').classList.toggle('error',err)};
-function nav(){const v=Object.hasOwn(views,location.hash.slice(1))?location.hash.slice(1):'chat';for(const k of Object.keys(views))$('view-'+k).hidden=k!==v;document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});$('crumb').textContent=views[v][0];$('heading').textContent=views[v][1];$('subtitle').textContent=views[v][2];document.querySelector('.context').hidden=['log','settings'].includes(v);document.title=views[v][0]+' · Daymark Workbench';}
+function nav(){
+ const v=Object.hasOwn(views,location.hash.slice(1))?location.hash.slice(1):'chat';
+ document.body.dataset.view=v;
+ for(const k of Object.keys(views))$('view-'+k).hidden=k!==v;
+ document.querySelectorAll('nav a').forEach(a=>{
+   if(a.hash==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+ });
+ $('crumb').textContent=views[v][0];$('section-no').textContent=String(Object.keys(views).indexOf(v)+1).padStart(2,'0');
+ $('heading').textContent=views[v][1];$('subtitle').textContent=views[v][2];
+ document.querySelector('.context').hidden=['log','settings'].includes(v);
+ $('agent-label').textContent=v==='review'?'Propose as':'Working with';
+ $('desk-aside').hidden=v!=='chat';document.title=views[v][0]+' · Daymark Workbench';
+}
+const taskStages={pending:'Needs approval',queued:'Queued',running:'Running',done:'Complete',cancelled:'Cancelled',expired:'Expired',failed:'Failed'};
+const openTask=s=>s==='queued'||s==='running';
+const groupWeight=s=>s==='pending'?0:openTask(s)?1:2;
+const counted=(n,label)=>n+' '+label+(n===1?'':'s');
+function seal(b){
+ const initials=b.name.trim().split(/\s+/u).slice(0,2).map(x=>Array.from(x)[0]).join('').toUpperCase();
+ const badge=el('span',initials,'agent-seal seal-'+((Number(b.id)-1)%3));badge.setAttribute('aria-hidden','true');return badge;
+}
+function markRecord(r,key){
+ r.dataset.record=key;r.querySelector('h3')?.setAttribute('tabindex','-1');return r;
+}
+// A state refresh must not close a trace or drop a keyboard user onto a different approval.
+function focusAnchor(){
+ const a=document.activeElement,rec=a?.closest('[data-record]');return rec?{key:rec.dataset.record,tag:a.tagName,text:a.textContent}:null;
+}
+function restoreAnchor(a){
+ if(!a)return;
+ const rec=[...document.querySelectorAll('[data-record]')].find(r=>r.dataset.record===a.key);
+ if(!rec)return;
+ const match=[rec,...rec.querySelectorAll('button:not(:disabled),summary,h3')].find(e=>e.tagName===a.tag&&e.textContent===a.text);
+ (match||rec.querySelector('h3'))?.focus({preventScroll:true});
+}
 const textEmpty=(title,body)=>{const n=el('div',null,'empty');n.append(el('b',title),el('p',body));return n;};
 function button(label,style,fn){const b=el('button',label,'btn '+(style||''));b.type='button';b.disabled=busy;b.addEventListener('click',fn);return b;}
 function row(title,body,meta,buttons=[]){const r=el('div',null,'list-row'), d=el('div',null,'record');d.append(el('h3',title));if(body)d.append(el('p',body));if(meta)d.append(el('small',meta));r.append(d);if(buttons.length){const bar=el('div',null,'line-actions');bar.append(...buttons);r.append(bar);}return r;}
@@ -24,6 +58,8 @@ function list(id,nodes,ttl,empty){$(id).replaceChildren(...(nodes.length?nodes:[
 function options(select,rows,chosen){select.replaceChildren(...rows.map(b=>{const o=el('option',b.name);o.value=String(b.id);return o;}));if(rows.some(b=>String(b.id)===String(chosen)))select.value=String(chosen);}
 function providerInfo(){const p=$('provider').value, providers=state.providers;$('consent-wrap').hidden=p!=='openai';if(p!=='openai')$('consent').checked=false;$('provider-info').textContent=p==='worksheet'?'Local template, not AI. No internet, model or key required.':p==='openai'?'Cloud model: '+(providers.cloud_model||'not configured')+'. Nothing is sent until you consent and press Send.':'Local inference: '+(providers.local_model||'see Setup')+'. Install the local runtime and model first.';}
 function render(){
+ const focus=focusAnchor();
+ const openTraces=new Set([...document.querySelectorAll('.trace[open]')].map(d=>d.closest('[data-record]').dataset.record));
  const bot=selected();options($('agent'),state.bots,active);$('agent').disabled=!bot||busy;
  $('agent-role').textContent=bot?.role||'Create an agent in Agents to start.';$('memory-name').textContent=bot?.name||'this agent';
  if(memoryOwner!==active||$('memory').value===memorySaved){$('memory').value=bot?.memory||'';memorySaved=$('memory').value;memoryOwner=active;}
@@ -31,25 +67,50 @@ function render(){
  const p=state.providers;$('provider').querySelector('[value="openai"]').disabled=!p.cloud_available;if(!p.cloud_available&&$('provider').value==='openai')$('provider').value='ollama';providerInfo();
  $('model-cmd').textContent=p.local_model?.includes('native GGUF')?'Native GGUF runner configured':'ollama pull '+(p.local_model||'configured-model');$('model-notice').textContent='Configured model: '+(p.local_model||'unknown')+'. A configured name does not verify that the model can run.';$('cloud-setup').textContent=p.cloud_available?'Server credentials configured. Model: '+(p.cloud_model||'configured by your server')+'.':'Cloud is not configured. Optional server setup is documented in the project README.';
  const count=state.actions.filter(a=>a.status==='pending').length;$('pending-pill').hidden=!count;$('pending-pill').textContent=count;
+ $('review-total').textContent=count;
+ $('desk-roster').replaceChildren(...state.bots.map(b=>{
+    const pick=el('button',null,'roster-pick');pick.type='button';pick.disabled=busy;
+    const chosen=String(b.id)===String(active);pick.setAttribute('aria-pressed',String(chosen));
+    pick.title=b.role;pick.append(seal(b),el('span',b.name));pick.dataset.record='roster-'+b.id;
+    pick.addEventListener('click',()=>{choose(String(b.id));$('prompt').focus();});return pick;
+ }));
  const recent=activeOnly(state.messages).slice().sort((a,b)=>Number(a.id)-Number(b.id));const thr=$('thread');const nearBottom=thr.scrollTop+thr.clientHeight>=thr.scrollHeight-12;
  list('thread',recent.map(m=>{const d=el('article',null,'msg '+(m.role==='user'?'user':'assistant')),head=el('header');head.append(el('span',m.role==='user'?'You':m.role==='assistant'?(bot?.name||'Agent'):m.role),el('span',asDate(m.at)));d.append(head,el('p',m.content));return d;}),'Your desk is clear.','Start with a question, a short brief, or a decision you want to think through.');
+ $('thread-count').textContent=recent.length?counted(recent.length,'message'):'No messages yet';
+ if(!recent.length){
+    const quick=button('Use Worksheet','subtle',()=>{$('provider').value='worksheet';providerInfo();$('prompt').focus();});
+    quick.title='Select a local template without sending a message.';thr.querySelector('.empty').append(quick);
+ }
  if(nearBottom)thr.scrollTop=thr.scrollHeight;
  const pending=state.actions.filter(a=>a.status==='pending');
- list('queue',pending.map(a=>{const agency=item('bots',a.bot_id)?.name||'Agent';const dest=item('bots',a.target_bot)?.name||'';return row(a.title,a.body,agency+' · '+(a.kind==='handoff'?'Handoff to '+dest:'Save note')+' · '+asDate(a.at),[button('Approve','',()=>decide(a,'approve')),button('Reject','risk',()=>decide(a,'reject'))]);}),'Nothing needs approval.','Propose a note or handoff below. Review shows pending requests from every agent.');
- const jobs=activeOnly(state.jobs||[]).slice().reverse();
- list('job-list',jobs.map(j=>{const name={brief:'Prepare a brief',followups:'Extract follow-ups',digest:'Create a digest'}[j.kind]||j.kind;
+ list('queue',pending.map(a=>{const agency=item('bots',a.bot_id)?.name||'Agent';const dest=item('bots',a.target_bot)?.name||'';return markRecord(row(a.title,a.body,agency+' · '+(a.kind==='handoff'?'Handoff to '+dest:'Save note')+' · '+asDate(a.at),[button('Approve','',()=>decide(a,'approve')),button('Reject','risk',()=>decide(a,'reject'))]),'proposal-'+a.id);}),'Nothing needs approval.','Propose a note or handoff below. Review shows pending requests from every agent.');
+ const jobs=activeOnly(state.jobs||[]).slice().sort((a,b)=>groupWeight(a.status)-groupWeight(b.status)||Number(b.id)-Number(a.id));
+ $('desk-task-count').textContent=String(jobs.filter(j=>j.status==='pending').length);
+ const filter=$('job-filter').value;
+ const shown=jobs.filter(j=>filter==='all'||(filter==='running'?openTask(j.status):filter==='closed'?groupWeight(j.status)===2:j.status===filter));
+ $('job-total').textContent=shown.length+' of '+counted(jobs.length,'task');
+ list('job-list',shown.map(j=>{const name={brief:'Prepare a brief',followups:'Extract follow-ups',digest:'Create a digest'}[j.kind]||j.kind;
  const awaiting=j.status==='pending';
  const actions=[];if(awaiting)actions.push(button('Approve task','',()=>write('/api/job-decision',{bot_id:selected().id,id:j.id,decision:'approve'},'Task approved.')));if(awaiting||j.status==='queued'||j.status==='running')actions.push(button('Cancel task','subtle',()=>write('/api/job-decision',{bot_id:selected().id,id:j.id,decision:'cancel'},'Task cancelled.')));
  const retryDate=j.status==='queued'&&Number.isFinite(j.retry_at)?asDate(j.retry_at):'';
  const status=retryDate?'Retry scheduled · '+retryDate:(j.status||'unknown').replaceAll('_',' ');
- const r=row(name,j.text,status+(j.created?' · Created '+asDate(j.created):''),actions);
+ const r=markRecord(row(name,j.text,status+(j.created?' · Created '+asDate(j.created):''),actions),'job-'+j.id);
+ const badge=el('span',retryDate?'Retry scheduled':taskStages[j.status]||'Unknown','job-state');badge.dataset.state=j.status;
+ r.querySelector('.record').prepend(badge);
+ if(Array.isArray(j.history)&&j.history.length){
+   const fold=el('details',null,'trace'), events=el('ol');
+   for(const e of j.history){const li=el('li',e.event);li.append(el('time',asDate(e.at)));events.append(li);}
+   fold.append(el('summary','Task history ('+j.history.length+')'),events);fold.open=openTraces.has(r.dataset.record);
+   r.querySelector('.record').append(fold);
+ }
  if(j.output){const o=el('div',null,'job-output');o.append(el('b','Result'),el('p',typeof j.output==='string'?j.output:JSON.stringify(j.output,null,2)));r.querySelector('.record').append(o);}
- return r;}),'No tasks for this agent.','Add a source below to prepare your first local work order.');
+ return r;}),jobs.length?'No matching tasks.':'No tasks for this agent.',jobs.length?'Choose All tasks to see other stages.':'Add a source below to prepare your first local work order.');
  list('notes-list',activeOnly(state.notes).slice().reverse().map(n=>row(n.title,n.body,asDate(n.at))),'No notes for this agent yet.','Propose a note in Review and approve it to add it here.');
- list('routine-list',activeOnly(state.routines).map(r=>{const on=!!r.enabled;return row(r.title,r.body,(on?'Enabled':'Paused')+' · Every '+r.minutes+' min'+(on?' · Next '+asDate(r.next_due):''),[button(on?'Pause':'Resume','subtle',()=>write('/api/routine-toggle',{id:r.id,enabled:!on},on?'Routine paused.':'Routine resumed.'))]);}),'No routines for this agent.','Choose a recurring prompt below. Closing the server pauses the scheduler.');
+ list('routine-list',activeOnly(state.routines).map(r=>{const on=!!r.enabled;return markRecord(row(r.title,r.body,(on?'Enabled':'Paused')+' · Every '+r.minutes+' min'+(on?' · Next '+asDate(r.next_due):''),[button(on?'Pause':'Resume','subtle',()=>write('/api/routine-toggle',{id:r.id,enabled:!on},on?'Routine paused.':'Routine resumed.'))]),'routine-'+r.id);}),'No routines for this agent.','Choose a recurring prompt below. Closing the server pauses the scheduler.');
  list('event-list',state.events.slice().sort((a,b)=>Number(b.id)-Number(a.id)).map(e=>row(e.detail,'',asDate(e.at))),'Nothing recorded yet.','Changes to your workspace will appear here.');
  list('bot-list',state.bots.map(b=>row(b.name,b.role,b.id===bot?.id?'Active agent':'',[button(b.id===bot?.id?'Open desk':'Work with agent','subtle',()=>{choose(String(b.id));location.hash='chat';})])),'No agents yet.','Create one below to give it a role and a desk.');
  document.querySelectorAll('form button').forEach(b=>{b.disabled=busy||(!bot&&b.closest('form').id!=='bot-form');});
+ if(!busy)restoreAnchor(focus);
 }
 async function refresh(){const n=++requestCounter,r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw Error('Could not load the workspace. Check that your Daymark server is running.');const st=await r.json();if(n!==requestCounter)return;for(const k of ['bots','messages','actions','notes','routines','events'])if(!Array.isArray(st[k]))throw Error('The server returned an incomplete workspace.');state={...st,providers:st.providers||{}};if(!selected())active=String(state.bots[0]?.id??'');loaded=true;render();nav();}
 async function checkLocalConnection(){
@@ -75,14 +136,16 @@ async function checkLocalConnection(){
  }
 }
 async function write(path,data,success,fn){
- if(!loaded||busy)return;busy=true;render();msg('Working…');let saved=false;
+ if(!loaded||busy)return;const before=focusAnchor();busy=true;render();msg('Working…');let saved=false;
  try{const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Daymark-Request':'1'},body:JSON.stringify(data)});let result;try{result=await res.json();}catch{result={};}if(!res.ok)throw Error(result.error||result.detail||'The server could not complete this request.');saved=true;if(fn)fn(result);await refresh();msg(success);}
- catch(e){msg(saved?'Saved, but the workspace could not refresh. Use Refresh to check.':(e.message||'Request failed.'),true);}finally{busy=false;render();}
+ catch(e){msg(saved?'Saved, but the workspace could not refresh. Use Refresh to check.':(e.message||'Request failed.'),true);}finally{busy=false;render();if(document.activeElement===document.body)restoreAnchor(before);}
 }
-function choose(id){if(busy)return;active=id;memoryOwner=null;$('consent').checked=false;render();$('thread').scrollTop=$('thread').scrollHeight;msg('');}
+function choose(id){if(busy)return;active=id;memoryOwner=null;$('job-filter').value='all';$('consent').checked=false;render();$('thread').scrollTop=$('thread').scrollHeight;msg('');}
 function decide(a,decision){write('/api/decide',{id:a.id,decision},decision==='approve'?'Request approved.':'Request rejected.');}
 function listenForm(name,fn){$(name).addEventListener('submit',e=>{e.preventDefault();if(!busy&&loaded)fn();});}
 $('agent').addEventListener('change',()=>choose($('agent').value));$('provider').addEventListener('change',providerInfo);
+$('job-filter').addEventListener('change',render);
+document.querySelector('.skip').addEventListener('click',e=>{e.preventDefault();$('main').focus();});
 $('check-local').addEventListener('click',checkLocalConnection);
 $('action-kind').addEventListener('change',()=>{$('target-wrap').hidden=$('action-kind').value!=='handoff';});
 listenForm('chat-form',()=>{const text=$('prompt').value.trim(),provider=$('provider').value;if(!text)return;if(provider==='openai'&&!$('consent').checked){msg('Review and check the cloud consent box before sending.',true);return;}const confirmed=provider==='openai'&&$('consent').checked;$('consent').checked=false;write('/api/chat',{bot_id:selected().id,text,provider,cloud_consent:confirmed},'Reply saved.',()=>{$('prompt').value='';$('consent').checked=false;});});
@@ -95,6 +158,6 @@ listenForm('routine-form',()=>write('/api/routines',{bot_id:selected().id,title:
 listenForm('memory-form',()=>write('/api/memory',{bot_id:selected().id,memory:$('memory').value},'Agent memory saved.',()=>{memoryOwner=null;}));
 listenForm('bot-form',()=>write('/api/bots',{name:$('bot-name').value.trim(),role:$('bot-role').value.trim()},'Agent created.',()=>{$('bot-form').reset();}));
 $('refresh').addEventListener('click',()=>{if(!busy)refresh().then(()=>msg('Workspace refreshed.')).catch(e=>msg(e.message,true));});
-window.addEventListener('hashchange',()=>{nav();msg('');});
+window.addEventListener('hashchange',()=>{nav();msg('');$('heading').focus({preventScroll:true});window.scrollTo(0,0);});
 nav();refresh().catch(e=>msg(e.message,true));
 setInterval(()=>{if(!busy&&document.visibilityState==='visible'&&['#routines','#review','#tasks','#log'].includes(location.hash))refresh().catch(()=>{});},10000);

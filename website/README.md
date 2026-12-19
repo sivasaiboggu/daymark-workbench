@@ -11,3 +11,7 @@ Keep both Download controls unavailable until the exact verified Windows EXE is 
 ## Animation dependency
 
 The checked-in browser distribution only: [Motion](https://github.com/motiondivision/motion) 12.23.26, downloaded as the official npm release without running scripts. The MIT notice is in `dist/vendor/MOTION-LICENSE.md`. Bundle SHA-256: `58ad8252f2a96b06d7a08c89bf1c7750c75b72b3502a4b536fe6b4605b90a01e`. The package archive is not published with the site. Motion is used for the app-window entrance, demo changes and feature reveals. All effects are skipped when reduced motion is preferred; the UI also works if the library is unavailable.
+
+## V4: Follow the thread
+
+The Daymark technical plate is original local SVG artwork. Its route draw and four port accents are illustrative, not an automatic approval simulation. To see a user-controlled result, use the separate interactive workbench. Replay is optional; Pause Motion cancels in-flight and pending effects, and the OS preference prevents them from starting. The deck and all worked examples remain available without the library.

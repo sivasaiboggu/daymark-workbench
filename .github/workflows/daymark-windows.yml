@@ -59,7 +59,7 @@ jobs:
 
       - name: Verify this exact installer on native Windows
         run: |
-          $installer = Get-Item 'dist/Daymark-Workbench-0.2.0-Windows-x64-Setup.exe'
+          $installer = Get-Item 'dist/Daymark-Workbench-0.2.1-Windows-x64-Setup.exe'
           $before = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash
           & './packaging/windows/smoke.ps1' -Setup $installer.FullName
           $after = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash
@@ -71,9 +71,9 @@ jobs:
       - name: Upload only the installer that passed and its checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: daymark-windows-x64-verified
+          name: daymark-0.2.1-windows-x64-verified
           path: |
-            dist/Daymark-Workbench-0.2.0-Windows-x64-Setup.exe
-            dist/Daymark-Workbench-0.2.0-Windows-x64-Setup.exe.sha256
+            dist/Daymark-Workbench-0.2.1-Windows-x64-Setup.exe
+            dist/Daymark-Workbench-0.2.1-Windows-x64-Setup.exe.sha256
           if-no-files-found: error
           retention-days: 14

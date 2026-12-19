@@ -1,4 +1,4 @@
-"""Build the 0.2 installer with a pinned PSF embeddable runtime and NSIS 3.11+."""
+"""Build the Daymark installer with a pinned PSF embeddable runtime and NSIS 3.11+."""
 import argparse
 import hashlib
 import os
@@ -17,7 +17,8 @@ SHA256 = "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
 APP = ("server.py","LICENSE","NOTICE","README.md","typed_runner/__init__.py","typed_runner/__main__.py",
        "typed_runner/README.md","web/index.html","web/app.js","web/style.css","web/favicon.svg")
 HERE = Path(__file__).resolve().parent
-TARGET = "Daymark-Workbench-0.2.0-Windows-x64-Setup.exe"
+RELEASE = "0.2.1"
+TARGET = f"Daymark-Workbench-{RELEASE}-Windows-x64-Setup.exe"
 
 
 def win(value):
@@ -39,7 +40,7 @@ def compiler_args(makensis, flag, stage, recipe, output):
         "DAYMARK_UNINSTALL_FILES": stage / "uninstall-files.nsh",
         "OUTFILE": output,
     }
-    return [makensis, flag+"V2",
+    return [makensis, flag+"V2", f"{flag}DDAYMARK_VERSION={RELEASE}",
             *(f"{flag}D{name}={compile_path(path)}" for name, path in definitions.items()),
             compile_path(recipe / "installer.nsi")]
 

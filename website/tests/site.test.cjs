@@ -61,3 +61,47 @@ test("vendor integrity, licensing, local resources, and resilience to no or redu
  }
  assert.match(fs.readFileSync("dist/styles.css","utf8"),/prefers-reduced-motion:reduce/);
 });
+const story=fs.readFileSync("dist/story.js","utf8");
+const {motionAllowed}=require("../dist/story.js");
+test("Motion is skipped with OS reduced motion, explicit pause, or no library",()=>{
+  assert.equal(motionAllowed(false,false,()=>{}),true);
+  assert.equal(motionAllowed(true,false,()=>{}),false);
+  assert.equal(motionAllowed(false,true,()=>{}),false);
+  assert.equal(motionAllowed(false,false,null),false);
+});
+function mountStory(reduced=false, withLibrary=true) {
+  const controls=[],records=[], timers=new Map(), media={matches:reduced,addEventListener(_e,f){this.change=f;}};
+  const els={"#motion-toggle":new E(),"#trace-play":new E(),"#motion-tools":new E(),".fiber-route":new E(),".plate":new E()};
+  const ports=[new E(),new E(),new E(),new E()];
+  const body=new E();
+  const d={body,querySelector:k=>els[k],querySelectorAll:k=>k===".fiber-ports circle"?ports:[]};
+  const win={document:d,matchMedia:()=>media,setTimeout:f=>{const key=Symbol();timers.set(key,f);return key;},clearTimeout:k=>timers.delete(k)};
+  if (withLibrary)win.Motion={animate:(...a)=>{records.push(a);const control={finished:new Promise(()=>{}),cancel(){this.cancelled=true;}};controls.push(control);return control;}};
+  vm.runInNewContext(story,{window:win});
+  return {els, win, body, media, controls, records, timers};
+}
+test("replay animates the route; pausing cancels the path and scheduled port effects",()=>{
+  const t=mountStory();
+  assert.match(t.els["#motion-toggle"].textContent,/Pause/);
+  assert.equal(t.records[1][0],t.els[".fiber-route"]);
+  assert.equal(t.timers.size,4);
+  t.els["#motion-toggle"].click();assert.equal(t.body.attrs["data-motion"],"off");
+  assert(t.controls.every(c=>c.cancelled));assert.equal(t.timers.size,0);assert(t.els["#trace-play"].disabled);
+  t.els["#trace-play"].click();assert.equal(t.timers.size,0);
+  t.els["#motion-toggle"].click();assert.equal(t.body.attrs["data-motion"],"on");assert.equal(t.timers.size,4);
+  const n=t.records.length;t.els["#trace-play"].click();assert.equal(t.records.length,n+1);assert.equal(t.timers.size,4);
+});
+test("system preference starts static, toggles safely and has no hidden fallback motion",()=>{
+  const t=mountStory(true); assert.equal(t.body.attrs["data-motion"],"off");assert.equal(t.records.length,0);assert.equal(t.timers.size,0);
+  assert(t.els["#motion-toggle"].disabled);assert(t.els["#trace-play"].disabled);
+  t.media.matches=false;t.media.change();assert.equal(t.body.attrs["data-motion"],"on");
+  t.els["#trace-play"].click();assert.equal(t.timers.size,4);
+  t.media.matches=true;t.media.change();assert.equal(t.timers.size,0);assert(t.controls.every(c=>c.cancelled));
+  const noLib=mountStory(false,false);assert(noLib.els["#motion-tools"].hidden);assert.equal(noLib.records.length,0);
+});
+test("the workflow art is local and effects import no fonts, analytics, or new network assets",()=>{
+  const art=fs.readFileSync("dist/thread-plate.svg","utf8");
+  assert.match(html,/src="thread-plate\.svg"/);assert.match(art,/viewBox="0 0 576 434"/);
+  for(const resource of html.matchAll(/(?:src|href)="(https?:[^"]+)"/g))assert.match(resource[1],/^https:\/\/(github\.com\/sivasaiboggu\/daymark-workbench|ollama\.com\/download)$/);
+  assert(!story.includes("fetch("));assert(!js.includes("fetch("));assert(!art.includes("<image"));assert(!art.includes("<script"));
+});
