@@ -2,13 +2,15 @@
 
 This is a real, single-operator job queue, not a browser progress animation. A Python worker reads an approved text job from SQLite, computes a new result and commits that result. It runs on the computer hosting the workspace. If you run the workspace on a private Linux VM, that VM performs the jobs even when your laptop is disconnected. It is not a remote desktop and does not provision a computer for each bot.
 
-## Three jobs, no model or API key
+## Three portable jobs and two private Linux editor jobs
 
 - **Brief** selects up to four representative sentences from supplied text. It preserves their source order and does not write a generative summary.
 - **Follow-ups** extracts lines with explicit action language. It doesn't infer a deadline, assign a person or send a message.
 - **Reading digest** turns up to twelve existing passages into a numbered digest.
 
-Prompts are data. These jobs cannot run arbitrary code, make network calls, browse the web, inspect a path or open an attachment. A filename or URL in the input is just text. The model, if configured for chat, has no direct task-approval hook. An operator must inspect the actual input and select **Approve** before execution. Results stay inside this workspace.
+Two additional optional jobs operate the private Tk checklist or sorting editor on a fresh Linux Xvfb display. See the root README for requirements and isolation limits. Only the fixed packaged editor process is launched.
+
+Prompts are data. None of these jobs can run arbitrary code, make network calls, browse the web, inspect a path or open an attachment. A filename or URL in the input is just text. The model, if configured for chat, has no direct task-approval hook. An operator must inspect the actual input and select **Approve** before execution. Results stay inside this workspace.
 
 ## Durability and limits
 

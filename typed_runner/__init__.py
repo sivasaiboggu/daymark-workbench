@@ -1,7 +1,7 @@
 """A durable, single-operator task computer for explicitly approved text transforms.
 
-All transforms receive text by value. No transform can read files, browse, call models,
-run programs, or write to a connected application. SQLite is only for our own records.
+All inputs are text by value. Three transforms are pure text operations; two optionally
+run a fixed private editor on Linux. No general-purpose command or browser interface.
 """
 import re
 import sqlite3
@@ -9,9 +9,10 @@ import time
 from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
+from . import desktop
 
 KINDS = {"brief": "Extract a short brief", "followups": "Find explicit follow-ups",
-         "digest": "Format a reading digest"}
+         "digest": "Format a reading digest", **desktop.TASKS}
 ACTIVE = ("pending", "queued", "running")
 TERMINAL = ("done", "cancelled", "expired", "failed")
 MAX_TEXT = 12000
@@ -42,6 +43,8 @@ def transform(kind, text):
         raise QueueError(400,"Unknown work unit.")
     if not isinstance(text,str) or not text.strip() or len(text)>MAX_TEXT or "\0" in text:
         raise QueueError(400,"Supply 1–12,000 characters of text, not a path or an attachment.")
+    if kind in desktop.TASKS:
+        return desktop.run(kind, text)
     parts = _parts(text)
     if not parts:
         return "There were no text passages to extract."
@@ -85,6 +88,7 @@ class TaskQueue:
               at INTEGER NOT NULL,event TEXT NOT NULL);
             """)
             db.execute("CREATE INDEX IF NOT EXISTS runner_history ON runner_events(job_id,id)")
+            db.execute("CREATE TABLE IF NOT EXISTS runner_presence(role TEXT PRIMARY KEY, seen INTEGER NOT NULL)")
         if self.path.is_file():
             self.path.chmod(0o600)
 
@@ -132,12 +136,28 @@ class TaskQueue:
                 "state":row["state"],"created":row["created"],"deadline":row["deadline"],
                 "attempt":row["attempt"],"output":row["output"],"retry_at":row["ready_at"] or None,
                 "history":history if history is not None else [dict(e) for e in db.execute("SELECT at,event FROM runner_events WHERE job_id=? ORDER BY id",(row["id"],))]}
+    def announce_display(self):
+        if not desktop.runtime(): return False
+        with self._db() as db:
+            db.execute("INSERT INTO runner_presence(role,seen) VALUES('private_editor',?) ON CONFLICT(role) DO UPDATE SET seen=excluded.seen",(int(self.clock()),))
+        return True
+
+    def display_available(self):
+        if desktop.runtime(): return True
+        now=int(self.clock())
+        with self._db() as db:
+            return db.execute("SELECT 1 FROM runner_presence WHERE role='private_editor' AND seen BETWEEN ? AND ?",(now-15,now)).fetchone() is not None
+
     def submit(self,bot_id,kind,text,idempotency_key,ttl=3600):
         if not _positive(bot_id):raise QueueError(400,"Choose a teammate.")
         if not isinstance(kind,str) or kind not in KINDS:raise QueueError(400,"Unsupported task. Choose a listed text operation.")
         if (not isinstance(text,str) or not text.strip() or len(text)>MAX_TEXT or
             any(ord(c)<32 and c not in "\r\n\t" for c in text)):
             raise QueueError(400,"Supply 1–12,000 characters of plain text.")
+        if kind in desktop.TASKS:
+            try: desktop.validate(text)
+            except ValueError as ex: raise QueueError(400,str(ex))
+            if not self.display_available(): raise QueueError(503,"Private editor needs Linux with Xvfb, xauth and Tk. Other local tasks still work.")
         if not isinstance(idempotency_key,str) or _KEY.fullmatch(idempotency_key) is None:
             raise QueueError(400,"A stable request identifier (8–100 characters) is required.")
         if type(ttl) is not int or not 30<=ttl<=86400:raise QueueError(400,"Task lifetime must be 30 seconds to one day.")
@@ -213,11 +233,15 @@ class TaskQueue:
         for event in db.execute("SELECT job_id,at,event FROM runner_events WHERE job_id IN ("+slots+") ORDER BY id",tuple(history)):
             history[event["job_id"]].append({"at":event["at"],"event":event["event"]})
         return [self._present(db,r,history[r["id"]]) for r in rows]
-    def _claim(self):
+    def _claim(self,display_only=False):
         with self._db() as db:
             now=int(self.clock())
             self._housekeep(db,now)
-            row=db.execute("SELECT id,kind,input,attempt FROM runner_jobs WHERE state='queued' AND ready_at<=? ORDER BY id LIMIT 1",(now,)).fetchone()
+            available=tuple(KINDS) if desktop.runtime() else tuple(k for k in KINDS if k not in desktop.TASKS)
+            if display_only: available=tuple(k for k in available if k in desktop.TASKS)
+            if not available: return None
+            slots=",".join("?" for _ in available)
+            row=db.execute(f"SELECT id,kind,input,attempt FROM runner_jobs WHERE state='queued' AND ready_at<=? AND kind IN ({slots}) ORDER BY id LIMIT 1",(now,*available)).fetchone()
             if row is None:return None
             i=row["id"];n=row["attempt"]+1
             db.execute("UPDATE runner_jobs SET state='running',attempt=?,updated=?,lease_until=?,ready_at=0 WHERE id=?",(n,now,now+_LEASE,i))
@@ -233,8 +257,8 @@ class TaskQueue:
                        ("failed" if error else "done",None if error else output[:5600],now,job_id))
             self._event(db,job_id,now,"worker failed" if error else "result ready")
             return self._present(db,db.execute("SELECT * FROM runner_jobs WHERE id=?",(job_id,)).fetchone())
-    def run_one(self):
-        item=self._claim()
+    def run_one(self,display_only=False):
+        item=self._claim(display_only=True) if display_only else self._claim()
         if item is None:return None
         i,n,kind,source=item
         try: result=transform(kind,source)

@@ -57,8 +57,13 @@ function row(title,body,meta,buttons=[]){const r=el('div',null,'list-row'), d=el
 function list(id,nodes,ttl,empty){$(id).replaceChildren(...(nodes.length?nodes:[textEmpty(ttl,empty)]));}
 function options(select,rows,chosen){select.replaceChildren(...rows.map(b=>{const o=el('option',b.name);o.value=String(b.id);return o;}));if(rows.some(b=>String(b.id)===String(chosen)))select.value=String(chosen);}
 function providerInfo(){const p=$('provider').value, providers=state.providers;$('consent-wrap').hidden=p!=='openai';if(p!=='openai')$('consent').checked=false;$('provider-info').textContent=p==='worksheet'?'Local template, not AI. No internet, model or key required.':p==='openai'?'Cloud model: '+(providers.cloud_model||'not configured')+'. Nothing is sent until you consent and press Send.':'Local inference: '+(providers.local_model||'see Setup')+'. Install the local runtime and model first.';}
+function displayInfo(){
+ const yes=state.private_display?.installed===true;
+ for(const option of $('job-kind').options)if(option.value.startsWith('desktop-'))option.disabled=!yes;
+ $('private-display-info').textContent=yes?'Private editor: opens a temporary Linux window, enters your lines, applies the selected operation, and reads back the document. Your desktop is not touched. Use up to 24 lines of 100 characters each.':'No private editor worker is available. Connect a private Linux workspace with Xvfb, xauth and Tk for window tasks. The other three local tasks still work.';
+}
 function render(){
- const focus=focusAnchor();
+ const focus=focusAnchor();displayInfo();
  const openTraces=new Set([...document.querySelectorAll('.trace[open]')].map(d=>d.closest('[data-record]').dataset.record));
  const bot=selected();options($('agent'),state.bots,active);$('agent').disabled=!bot||busy;
  $('agent-role').textContent=bot?.role||'Create an agent in Agents to start.';$('memory-name').textContent=bot?.name||'this agent';
@@ -89,7 +94,7 @@ function render(){
  const filter=$('job-filter').value;
  const shown=jobs.filter(j=>filter==='all'||(filter==='running'?openTask(j.status):filter==='closed'?groupWeight(j.status)===2:j.status===filter));
  $('job-total').textContent=filter==='all'?counted(jobs.length,'task'):shown.length+' of '+counted(jobs.length,'task');
- list('job-list',shown.map(j=>{const name={brief:'Prepare a brief',followups:'Extract follow-ups',digest:'Create a digest'}[j.kind]||j.kind;
+ list('job-list',shown.map(j=>{const name={brief:'Prepare a brief',followups:'Extract follow-ups',digest:'Create a digest','desktop-list':'Private editor · checklist','desktop-order':'Private editor · sorted document'}[j.kind]||j.kind;
  const awaiting=j.status==='pending';
  const actions=[];if(awaiting)actions.push(button('Approve task','',()=>write('/api/job-decision',{bot_id:selected().id,id:j.id,decision:'approve'},'Task approved.')));if(awaiting||j.status==='queued'||j.status==='running')actions.push(button('Cancel task','subtle',()=>write('/api/job-decision',{bot_id:selected().id,id:j.id,decision:'cancel'},'Task cancelled.')));
  const retryDate=j.status==='queued'&&Number.isFinite(j.retry_at)?asDate(j.retry_at):'';
@@ -103,7 +108,8 @@ function render(){
    fold.append(el('summary','Task history ('+j.history.length+')'),events);fold.open=openTraces.has(r.dataset.record);
    r.querySelector('.record').append(fold);
  }
- if(j.output){const o=el('div',null,'job-output');o.append(el('b','Result'),el('p',typeof j.output==='string'?j.output:JSON.stringify(j.output,null,2)));r.querySelector('.record').append(o);}
+ if(j.status==='failed'&&j.kind.startsWith('desktop-'))r.querySelector('.record').append(el('p','The private editor did not finish. Check that this Linux host permits local X11 sockets and has a working Xvfb, xauth and Tk installation. No document was returned.','hint'));
+ if(j.output){const o=el('div',null,'job-output');o.append(el('b','Result'),el('p',typeof j.output==='string'?j.output:JSON.stringify(j.output,null,2)));if(j.kind.startsWith('desktop-')){o.append(button('Download document','subtle',()=>{const u=URL.createObjectURL(new Blob([j.output+'\n'],{type:'text/plain;charset=utf-8'}));const a=el('a');a.href=u;a.download='daymark-document-'+j.id+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}));}r.querySelector('.record').append(o);}
  return r;}),jobs.length?'No matching tasks.':'No tasks for this agent.',jobs.length?'Choose All tasks to see other stages.':'Add a source below to prepare your first local work order.');
  list('notes-list',activeOnly(state.notes).slice().reverse().map(n=>row(n.title,n.body,asDate(n.at))),'No notes for this agent yet.','Propose a note in Review and approve it to add it here.');
  list('routine-list',activeOnly(state.routines).map(r=>{const on=!!r.enabled;return markRecord(row(r.title,r.body,(on?'Enabled':'Paused')+' · Every '+r.minutes+' min'+(on?' · Next '+asDate(r.next_due):''),[button(on?'Pause':'Resume','subtle',()=>write('/api/routine-toggle',{id:r.id,enabled:!on},on?'Routine paused.':'Routine resumed.'))]),'routine-'+r.id);}),'No routines for this agent.','Choose a recurring prompt below. Closing the server pauses the scheduler.');
@@ -161,3 +167,24 @@ $('refresh').addEventListener('click',()=>{if(!busy)refresh().then(()=>msg('Work
 window.addEventListener('hashchange',()=>{nav();msg('');$('heading').focus({preventScroll:true});window.scrollTo(0,0);});
 nav();refresh().catch(e=>msg(e.message,true));
 setInterval(()=>{if(!busy&&document.visibilityState==='visible'&&['#routines','#review','#tasks','#log'].includes(location.hash))refresh().catch(()=>{});},10000);
+
+let pullTimer;
+async function updateDownload(){
+ const b=$('download-model');
+ try{
+  const r=await fetch('/api/model-download',{cache:'no-store'});if(!r.ok)throw Error();
+  const d=await r.json();const active=d.state==='downloading';
+  b.disabled=!d.available||active||d.state==='downloaded';
+  let text=!d.available?'Disabled for the configured custom or native model.':({idle:'No download started.',downloading:'Ollama is downloading the standard model.',downloaded:'Download complete. Choose Local model on the Desk and send a short message to test it.',failed:'Download not completed. Make sure Ollama is running, check free disk space and the connection, then try again.'}[d.state]||'Unknown download state.');
+  if(active&&d.layer_total)text+=' Current layer: '+Math.round(d.layer_bytes/d.layer_total*100)+'%.';
+  $('download-state').textContent=text;
+  clearTimeout(pullTimer);if(active)pullTimer=setTimeout(updateDownload,1500);
+ }catch{b.disabled=true;$('download-state').textContent='Cannot check the local model download. Reopen Setup to retry.';}
+}
+$('download-model').addEventListener('click',async()=>{
+ const b=$('download-model');if(b.disabled)return;b.disabled=true;
+ try{const r=await fetch('/api/model-download',{method:'POST',headers:{'Content-Type':'application/json','X-Daymark-Request':'1'},body:JSON.stringify({confirm_model:'qwen2.5:0.5b'})});if(!r.ok)throw Error();await updateDownload();}
+ catch{b.disabled=false;$('download-state').textContent='Could not start the download. Check that your local server is running.';}
+});
+window.addEventListener('hashchange',()=>{if(location.hash==='#settings')updateDownload();});
+if(location.hash==='#settings')updateDownload();

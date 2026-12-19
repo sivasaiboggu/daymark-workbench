@@ -1,0 +1,26 @@
+name: Verify Daymark private display
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/daymark-private-editor]
+    paths:
+      - 'typed_runner/**'
+      - 'server.py'
+      - 'tests/**'
+      - '.github/workflows/private-editor.yml'
+permissions:
+  contents: read
+jobs:
+  private-display:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install distro display components
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends xvfb xauth python3-tk
+      - name: Exercise the real editor on a fresh display for each approved task
+        env:
+          DAYMARK_REAL_DISPLAY: '1'
+        run: /usr/bin/python3 -B -m unittest discover -s tests -p test_private_editor.py -v

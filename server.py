@@ -11,7 +11,8 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from typed_runner import TaskQueue, QueueError
+from typed_runner import TaskQueue, QueueError, desktop
+from typed_runner.model_setup import LocalDownload
 from contextlib import contextmanager
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -69,6 +70,7 @@ class Models:
         self.fetch = exchange or self._exchange
         self.probe = probe or self._probe
         self.probe_slot = threading.Lock()
+        self.download=LocalDownload(self.ollama, DEFAULT_MODEL, not self.native_selected and self.local_model==DEFAULT_MODEL)
 
     @property
     def native_selected(self):
@@ -228,7 +230,8 @@ class Workbench:
         self.model_slots=threading.BoundedSemaphore(2)
         self.chat_lock=threading.Lock()
         self.active_chats=set()
-        self.queue=TaskQueue(self.path.with_name(self.path.stem+"-jobs.sqlite3"))
+        job_parent=Path(os.environ.get("DAYMARK_JOB_DIR") or self.path.parent)
+        self.queue=TaskQueue(job_parent/(self.path.stem+"-jobs.sqlite3"))
         with self.connect() as db:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS bots(id INTEGER PRIMARY KEY,name TEXT NOT NULL,role TEXT NOT NULL,memory TEXT NOT NULL DEFAULT '');
@@ -275,6 +278,7 @@ class Workbench:
                 d[table]=[dict(x) for x in reversed(rows)]
             for x in d["routines"]: x["enabled"]=bool(x["enabled"])
             d["providers"]=self.models.public()
+            d["private_display"]={"installed":self.queue.display_available()}
             d["jobs"]=[self.job_public(j) for j in self.queue.list_for_dashboard(terminal_limit=50)]
             return d
 
@@ -327,6 +331,12 @@ class Workbench:
 
     def act(self,route,raw):
         if not isinstance(raw,dict): raise Problem(400,"Expected an object.")
+        if route=="model-download":
+            if raw!={"confirm_model":DEFAULT_MODEL}:
+                raise Problem(400,"Explicitly confirm the standard local model download.")
+            if not self.models.download.start():
+                raise Problem(409,"This workspace uses a separately configured model.")
+            return self.models.download.report()
         if route=="chat": return self.chat(raw)
         if route in ("jobs","job-decision"):return self.jobs(route,raw)
         with self.connect() as db:
@@ -404,6 +414,7 @@ def handler(app):
             if not self.valid_host():return self.send(403,{"error":"Use the local workspace address."})
             route=self.path.split("?",1)[0]
             if route=="/api/state": return self.send(200,app.state())
+            if route=="/api/model-download":return self.send(200,app.models.download.report())
             if route=="/api/providers/check":
                 if self.headers.get("Sec-Fetch-Site")=="cross-site":
                     return self.send(403,{"error":"Use the local workspace."})

@@ -2,7 +2,7 @@
 
 A small team of persistent assistants that runs on your computer. Give each teammate a role and a short memory, ask for a draft, and review local notes or handoffs before they reach another teammate. No accounts, pricing tiers, subscriptions, or required remote API keys.
 
-**Single-user local preview, not a hosted service.** Inspired by [Rakazo](https://rakazo.com/about/), built independently. There is no automatic desktop control or general-purpose execution tool. This is not a claim of full Rakazo parity.
+**Single-user local preview, not a hosted service.** Inspired by [Rakazo](https://rakazo.com/about/), built independently. Private Linux workers can operate a disposable text editor; the assistant cannot control other applications or the operator’s desktop. This is not a claim of full Rakazo parity.
 
 ![Review a proposed teammate handoff or note before it is saved](docs/workspace.png)
 
@@ -13,6 +13,14 @@ On **Desk**, select a name in the agent roster or use **Working with** to switch
 **Tasks** puts work needing approval before running or closed work. Filter its status or open **Task history** to inspect recorded worker transitions. Approvals, cancellation and results use the same local queue as before. The activity timeline and all eight views work at phone widths. Motion follows your device’s reduced-motion setting; the app loads no external graphics, fonts or scripts.
 
 These interface changes apply to this source checkout. An older Windows release does not update itself.
+
+## Two ways to start without an API key
+
+**Chat:** Install and start [Ollama](https://ollama.com/download). In **Setup → Download the standard local model**, confirm the approximately [398 MB Qwen2.5 0.5B download](https://ollama.com/library/qwen2.5:0.5b). The workspace asks only your local Ollama service to fetch that fixed tag. It sends no prompts or credentials. Reopening Setup shows the current download; the percentage is for the current layer. Run **Check local connection**, then send a short message with **Local model**. No weights or runtime are bundled, and a custom/native model configuration is never replaced. Worksheet remains usable without installing a model.
+
+**Private editor:** On a trusted Linux host or [your own private VM](deploy/README.md), install `xvfb`, `xauth` and `python3-tk` for the Python interpreter running Daymark. In **Tasks**, choose **Private editor · checklist** or **Private editor · sort lines**, enter one item per line, review and approve. The worker opens a real Tk editor in a new password-cookie-protected, TCP-disabled Xvfb display; it enters the supplied text, invokes the specific button, and reads the document back from the widget. The completed task offers a text file. No model, API, desktop recording, arbitrary clicks, arbitrary commands, file imports or cloud account are required. The temporary display and home directory are discarded.
+
+This is **not** a general-purpose guest OS or separate cloud VM per request. Xvfb isolates a display, not the host kernel. Use the existing single-owner VM for machine-level separation; do not install untrusted plug-ins or run it as a shared public service. Windows without a Linux worker retains the three text jobs; it does not silently pretend to open a native editor. On Windows you can connect to the app running on your own Linux VM via the documented SSH tunnel.
 
 ## What changed in the second preview
 
@@ -76,7 +84,7 @@ Set `DAYMARK_GGUF_RUNNER` to the trusted absolute path of the built executable a
 
 ## Data and operation
 
-Keep this service on loopback on a trusted single-user computer; **do not expose it on a public interface or reverse proxy**. Host/origin checks and a custom JSON request header protect ordinary browser writes, not from other users or software already on the same machine. There is no authentication and no at-rest database encryption. Notes, memories, prompts and replies are saved locally. Back up the database with the server stopped. Nothing runs after the process exits. No analytics, remote fonts, tracking scripts or automatically downloaded models.
+Keep this service on loopback on a trusted single-user computer; **do not expose it on a public interface or reverse proxy**. Host/origin checks and a custom JSON request header protect ordinary browser writes, not from other users or software already on the same machine. There is no authentication and no at-rest database encryption. Notes, memories, prompts and replies are saved locally. Back up the database with the server stopped. Nothing runs after the process exits. No analytics, remote fonts, tracking scripts or automatically downloaded models. A local Ollama download contacts its registry only when the operator explicitly starts it.
 
 ## Tests
 
@@ -91,3 +99,5 @@ The backend suites exercise real localhost HTTP, persistence, bot-scoped context
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Daymark is not a Rakazo fork or an official Rakazo edition.
+
+To run the editor separately from Daymark, see the [no-network private worker profile](deploy/README.md#optional-a-private-editor-worker-on-your-own-linux-vm). The new profile shares only the job queue, not model files or conversation history.

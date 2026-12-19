@@ -89,3 +89,15 @@ the data matters; a reclaimed or deleted free VM can lose its volume and
 local backup. The containers restart when Docker restarts unless explicitly
 stopped. A normal `down` (include `--profile local-model` if enabled) keeps
 your volumes; do not add `--volumes` unless you intend to delete your data.
+
+### Optional: a private editor worker on your own Linux VM
+
+For a **new** single-owner installation, run both Compose files together:
+
+```sh
+docker compose -f deploy/compose.private.yaml -f deploy/compose.editor.yaml up -d --build
+```
+
+The separate editor container has **no network**, published ports, host display or operator home. It runs unprivileged with a read-only root, a bounded temporary display, a CPU/memory/process budget, and only the jobs volume; the main conversation database and model files are not mounted. It announces its presence to the queue every two seconds. Without a recent heartbeat (15 seconds), Daymark stops accepting new editor jobs unless a local editor runtime is available. Existing approved jobs wait for a suitable worker or expire. When connected via the existing SSH tunnel, the browser shows the two editor tasks; closing the browser does not stop the worker.
+
+The worker can see job input and output in its own queue volume. Containers share the Linux kernel: use a dedicated VM for the outer machine boundary. No cloud account is created. Building images once requires internet; the editor container itself cannot use the network. Supported actions are writing a checklist and sorting lines in its own editor, not arbitrary host commands or arbitrary applications. This overlay intentionally locates the job database in a dedicated named volume. **Do not apply it blindly to an existing installation:** it does not migrate the previous job queue. Finish pending work, stop/back up the installation, and plan a queue migration before enabling it.

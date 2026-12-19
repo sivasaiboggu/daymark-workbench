@@ -14,7 +14,7 @@ RUNTIME = f"python-{VERSION}-embed-amd64.zip"
 URL = f"https://www.python.org/ftp/python/{VERSION}/{RUNTIME}"
 # PSF download table: https://www.python.org/downloads/release/python-31411/
 SHA256 = "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
-APP = ("server.py","LICENSE","NOTICE","README.md","typed_runner/__init__.py","typed_runner/__main__.py",
+APP = ("server.py","LICENSE","NOTICE","README.md","typed_runner/__init__.py","typed_runner/__main__.py","typed_runner/desktop.py","typed_runner/model_setup.py",
        "typed_runner/README.md","web/index.html","web/app.js","web/style.css","web/favicon.svg")
 HERE = Path(__file__).resolve().parent
 RELEASE = "0.2.1"

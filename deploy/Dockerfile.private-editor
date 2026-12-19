@@ -1,0 +1,11 @@
+# Disposable GUI worker. Standalone Debian Python includes Tk for its own interpreter.
+FROM debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-tk xvfb xauth fonts-dejavu-core \
+    && apt-get clean && rm -rf /var/lib/apt/lists/* \
+    && useradd --uid 10001 --user-group --no-create-home daymark \
+    && install -d -o daymark -g daymark -m 0700 /jobs \
+    && install -o daymark -g daymark -m 0600 /dev/null /jobs/.daymark-volume
+WORKDIR /app
+COPY typed_runner /app/typed_runner
+USER 10001:10001
+CMD ["/usr/bin/python3","-B","-m","typed_runner","--db","/jobs/workbench-jobs.sqlite3","--private-editor-only","--interval","2"]

@@ -1,0 +1,27 @@
+# Additional configuration for a NEW single-user deployment only. See deploy/README.md.
+services:
+  app:
+    environment:
+      DAYMARK_JOB_DIR: /jobs
+    volumes:
+      - daymark-editor-jobs:/jobs
+  private-editor:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.private-editor
+    user: "10001:10001"
+    init: true
+    read_only: true
+    restart: unless-stopped
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    cpus: 0.75
+    pids_limit: 32
+    volumes:
+      - daymark-editor-jobs:/jobs
+    tmpfs:
+      - "/tmp:nosuid,nodev,noexec,mode=1777,size=48m"
+volumes:
+  daymark-editor-jobs:
