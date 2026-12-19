@@ -16,8 +16,14 @@ const selected=()=>item('bots',active);
 const activeOnly=rows=>rows.filter(x=>String(x.bot_id)===String(active));
 const asDate=x=>{if(x==null||x==='')return '';let v=x;if(typeof v==='number'||/^\d+(\.\d+)?$/.test(v)){v=Number(v);if(v<1e12)v*=1000;}const dt=new Date(v);return Number.isNaN(dt.getTime())?'':new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(dt)};
 const msg=(text,err=false)=>{$('sysmsg').textContent=text;$('sysmsg').classList.toggle('error',err)};
+function sectionRoute(){
+ const [route, fragment]=location.hash.slice(1).split('/');
+ const view=Object.hasOwn(views,route)?route:'chat';
+ const target=view==='settings'&&['model','editor'].includes(fragment)?$('setup-'+fragment):null;
+ return {view,target};
+}
 function nav(){
- const v=Object.hasOwn(views,location.hash.slice(1))?location.hash.slice(1):'chat';
+ const {view:v}=sectionRoute();
  document.body.dataset.view=v;
  for(const k of Object.keys(views))$('view-'+k).hidden=k!==v;
  document.querySelectorAll('nav a').forEach(a=>{
@@ -56,14 +62,33 @@ function button(label,style,fn){const b=el('button',label,'btn '+(style||''));b.
 function row(title,body,meta,buttons=[]){const r=el('div',null,'list-row'), d=el('div',null,'record');d.append(el('h3',title));if(body)d.append(el('p',body));if(meta)d.append(el('small',meta));r.append(d);if(buttons.length){const bar=el('div',null,'line-actions');bar.append(...buttons);r.append(bar);}return r;}
 function list(id,nodes,ttl,empty){$(id).replaceChildren(...(nodes.length?nodes:[textEmpty(ttl,empty)]));}
 function options(select,rows,chosen){select.replaceChildren(...rows.map(b=>{const o=el('option',b.name);o.value=String(b.id);return o;}));if(rows.some(b=>String(b.id)===String(chosen)))select.value=String(chosen);}
-function providerInfo(){const p=$('provider').value, providers=state.providers;$('consent-wrap').hidden=p!=='openai';if(p!=='openai')$('consent').checked=false;$('provider-info').textContent=p==='worksheet'?'Local template, not AI. No internet, model or key required.':p==='openai'?'Cloud model: '+(providers.cloud_model||'not configured')+'. Nothing is sent until you consent and press Send.':'Local inference: '+(providers.local_model||'see Setup')+'. Install the local runtime and model first.';}
+function providerInfo(){const p=$('provider').value, providers=state.providers;$('local-setup-link').hidden=p!=='ollama';$('consent-wrap').hidden=p!=='openai';if(p!=='openai')$('consent').checked=false;$('provider-info').textContent=p==='worksheet'?'Local template, not AI. No internet, model or key required.':p==='openai'?'Cloud model: '+(providers.cloud_model||'not configured')+'. Nothing is sent until you consent and press Send.':'Local inference: '+(providers.local_model||'see Setup')+'. Install the local runtime and model first.';}
+let workerCheckFailed=false;
+const desktopKind=k=>k.startsWith('desktop-');
+const workerAvailable=()=>loaded&&!workerCheckFailed&&state.private_display?.installed===true;
+function replaceText(node,value){if(node.textContent!==value)node.textContent=value;}
 function displayInfo(){
- const yes=state.private_display?.installed===true;
- for(const option of $('job-kind').options)if(option.value.startsWith('desktop-'))option.disabled=!yes;
- $('private-display-info').textContent=yes?'Private editor: opens a temporary Linux window, enters your lines, applies the selected operation, and reads back the document. Your desktop is not touched. Use up to 24 lines of 100 characters each.':'No private editor worker is available. Connect a private Linux workspace with Xvfb, xauth and Tk for window tasks. The other three local tasks still work.';
+ const yes=workerAvailable(), kind=$('job-kind').value, missing=desktopKind(kind)&&!yes;
+ const status=workerCheckFailed?'Check failed':!loaded?'Not checked yet':yes?'Detected at last check':'Not detected';
+ for(const id of ['task-worker-status','setup-worker-status']){
+   const node=$(id);replaceText(node,status);node.dataset.status=yes?'available':workerCheckFailed?'unknown':'unavailable';
+ }
+ for(const option of $('job-kind').options)if(desktopKind(option.value))option.disabled=!yes;
+ $('prepare-task').disabled=!loaded||busy||!selected()||missing;
+ replaceText($('private-display-info'),missing
+    ?'The private editor became unavailable. Your text is still here. Recheck the worker or choose a different operation.'
+    :desktopKind(kind)?'Use up to 24 lines of 100 characters per line. The worker opens a temporary Linux editor, not your desktop.':'Text tasks don’t need a private editor or a model.');
+}
+function checkWorker(){
+ const control=$('check-worker');
+ if(control.disabled)return;
+ control.disabled=true;
+ return refresh().then(()=>msg('Checked private editor availability.')).catch(e=>{
+   workerCheckFailed=true;displayInfo();msg(e.message||'Could not check editor availability.',true);
+ }).finally(()=>{control.disabled=false;});
 }
 function render(){
- const focus=focusAnchor();displayInfo();
+ const focus=focusAnchor();
  const openTraces=new Set([...document.querySelectorAll('.trace[open]')].map(d=>d.closest('[data-record]').dataset.record));
  const bot=selected();options($('agent'),state.bots,active);$('agent').disabled=!bot||busy;
  $('agent-role').textContent=bot?.role||'Create an agent in Agents to start.';$('memory-name').textContent=bot?.name||'this agent';
@@ -116,9 +141,10 @@ function render(){
  list('event-list',state.events.slice().sort((a,b)=>Number(b.id)-Number(a.id)).map(e=>row(e.detail,'',asDate(e.at))),'Nothing recorded yet.','Changes to your workspace will appear here.');
  list('bot-list',state.bots.map(b=>row(b.name,b.role,b.id===bot?.id?'Active agent':'',[button(b.id===bot?.id?'Open desk':'Work with agent','subtle',()=>{choose(String(b.id));location.hash='chat';})])),'No agents yet.','Create one below to give it a role and a desk.');
  document.querySelectorAll('form button').forEach(b=>{b.disabled=busy||(!bot&&b.closest('form').id!=='bot-form');});
+ displayInfo();
  if(!busy)restoreAnchor(focus);
 }
-async function refresh(){const n=++requestCounter,r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw Error('Could not load the workspace. Check that your Daymark server is running.');const st=await r.json();if(n!==requestCounter)return;for(const k of ['bots','messages','actions','notes','routines','events'])if(!Array.isArray(st[k]))throw Error('The server returned an incomplete workspace.');state={...st,providers:st.providers||{}};if(!selected())active=String(state.bots[0]?.id??'');loaded=true;render();nav();}
+async function refresh(){const n=++requestCounter,r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw Error('Could not load the workspace. Check that your Daymark server is running.');const st=await r.json();if(n!==requestCounter)return;for(const k of ['bots','messages','actions','notes','routines','events'])if(!Array.isArray(st[k]))throw Error('The server returned an incomplete workspace.');state={...st,providers:st.providers||{}};if(!selected())active=String(state.bots[0]?.id??'');loaded=true;workerCheckFailed=false;render();nav();}
 async function checkLocalConnection(){
  const button=$('check-local'), status=$('check-local-status');
  if(button.disabled)return;
@@ -152,11 +178,14 @@ function listenForm(name,fn){$(name).addEventListener('submit',e=>{e.preventDefa
 $('agent').addEventListener('change',()=>choose($('agent').value));$('provider').addEventListener('change',providerInfo);
 $('job-filter').addEventListener('change',render);
 document.querySelector('.skip').addEventListener('click',e=>{e.preventDefault();$('main').focus();});
+$('check-worker').addEventListener('click',checkWorker);
+$('job-kind').addEventListener('change',displayInfo);
 $('check-local').addEventListener('click',checkLocalConnection);
 $('action-kind').addEventListener('change',()=>{$('target-wrap').hidden=$('action-kind').value!=='handoff';});
 listenForm('chat-form',()=>{const text=$('prompt').value.trim(),provider=$('provider').value;if(!text)return;if(provider==='openai'&&!$('consent').checked){msg('Review and check the cloud consent box before sending.',true);return;}const confirmed=provider==='openai'&&$('consent').checked;$('consent').checked=false;write('/api/chat',{bot_id:selected().id,text,provider,cloud_consent:confirmed},'Reply saved.',()=>{$('prompt').value='';$('consent').checked=false;});});
 listenForm('action-form',()=>{const kind=$('action-kind').value, title=$('action-title').value.trim(),body=$('action-body').value.trim(),target=item('bots',$('target-agent').value);if(kind==='handoff'&&!target){msg('Create a second agent before proposing a handoff.',true);return;}write('/api/actions',{bot_id:selected().id,kind,title,body,...(kind==='handoff'?{target_bot:target.id}:{})},'Proposal added to Review.',()=>{$('action-title').value='';$('action-body').value='';});});
 listenForm('job-form',()=>{const bot_id=selected().id,kind=$('job-kind').value,text=$('job-text').value.trim(),fingerprint=JSON.stringify([bot_id,kind,text]);if(!text)return;
+ if(desktopKind(kind)&&!workerAvailable()){displayInfo();return;}
  if(!jobAttempt||jobAttempt.input!==fingerprint)jobAttempt={input:fingerprint,key:crypto.randomUUID()};
  write('/api/jobs',{bot_id,kind,text,idempotency_key:jobAttempt.key},'Task prepared for review.',()=>{$('job-form').reset();jobAttempt=null;});
 });
@@ -164,9 +193,18 @@ listenForm('routine-form',()=>write('/api/routines',{bot_id:selected().id,title:
 listenForm('memory-form',()=>write('/api/memory',{bot_id:selected().id,memory:$('memory').value},'Agent memory saved.',()=>{memoryOwner=null;}));
 listenForm('bot-form',()=>write('/api/bots',{name:$('bot-name').value.trim(),role:$('bot-role').value.trim()},'Agent created.',()=>{$('bot-form').reset();}));
 $('refresh').addEventListener('click',()=>{if(!busy)refresh().then(()=>msg('Workspace refreshed.')).catch(e=>msg(e.message,true));});
-window.addEventListener('hashchange',()=>{nav();msg('');$('heading').focus({preventScroll:true});window.scrollTo(0,0);});
+window.addEventListener('hashchange',()=>{
+ nav();msg('');
+ const {target}=sectionRoute();
+ if(target)target.focus();else{$('heading').focus({preventScroll:true});window.scrollTo(0,0);}
+});
 nav();refresh().catch(e=>msg(e.message,true));
-setInterval(()=>{if(!busy&&document.visibilityState==='visible'&&['#routines','#review','#tasks','#log'].includes(location.hash))refresh().catch(()=>{});},10000);
+setInterval(()=>{
+ const {view}=sectionRoute();
+ if(!busy&&document.visibilityState==='visible'&&['routines','review','tasks','log','settings'].includes(view))refresh().catch(()=>{
+   if(['tasks','settings'].includes(view)){workerCheckFailed=true;displayInfo();}
+ });
+},10000);
 
 let pullTimer;
 async function updateDownload(){
@@ -186,5 +224,5 @@ $('download-model').addEventListener('click',async()=>{
  try{const r=await fetch('/api/model-download',{method:'POST',headers:{'Content-Type':'application/json','X-Daymark-Request':'1'},body:JSON.stringify({confirm_model:'qwen2.5:0.5b'})});if(!r.ok)throw Error();await updateDownload();}
  catch{b.disabled=false;$('download-state').textContent='Could not start the download. Check that your local server is running.';}
 });
-window.addEventListener('hashchange',()=>{if(location.hash==='#settings')updateDownload();});
-if(location.hash==='#settings')updateDownload();
+window.addEventListener('hashchange',()=>{if(sectionRoute().view==='settings')updateDownload();});
+if(sectionRoute().view==='settings'){updateDownload();sectionRoute().target?.focus();}

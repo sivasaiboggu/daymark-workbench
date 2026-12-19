@@ -3,7 +3,7 @@
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
-const {mkdtempSync, rmSync} = require('node:fs');
+const {mkdtempSync, rmSync, writeFileSync} = require('node:fs');
 const {tmpdir} = require('node:os');
 const {join, resolve} = require('node:path');
 const {once} = require('node:events');
@@ -19,7 +19,9 @@ const fixture = `
 import sys, time, threading
 from pathlib import Path
 from server import Workbench, Models, ThreadingHTTPServer, handler
-live=sys.argv[2]=='live'
+from typed_runner import desktop
+mode=sys.argv[2]
+live=mode=='live'
 data=Path(sys.argv[1]);data.mkdir()
 models=Models(probe=lambda url: {"models":[]})
 app=Workbench(data/"workbench.sqlite3",models=models)
@@ -30,6 +32,15 @@ if live:
             app.queue.run_one()
             time.sleep(.1)
     threading.Thread(target=run,daemon=True).start()
+elif mode=='heartbeat':
+    desktop.runtime=lambda:None
+    clock=data/"clock"
+    clock.write_text("1001")
+    app.queue.clock=lambda:int(clock.read_text())
+    # Presence comes from the actual queue table. Advance the fixture's clock to simulate
+    # detecting a new heartbeat and then losing it, without needing another host or Xvfb.
+    with app.queue._db() as db:
+        db.execute("INSERT INTO runner_presence(role,seen) VALUES('private_editor',1002)")
 else:
     q=app.queue
     clock=[int(time.time())]
@@ -108,6 +119,41 @@ async function browserPass(browser,origin){
  }
  assert.deepEqual(faults,[]);await page.close();
 }
+async function connectionPass(browser,origin){
+ const page=await browser.newPage({viewport:{width:390,height:850}}),calls=[];
+ page.on('request',req=>calls.push([req.method(),new URL(req.url()).pathname]));
+ await page.goto(origin);
+ await page.locator('#local-setup-link').click();
+ await page.waitForFunction(()=>document.activeElement.id==='setup-model');
+ assert.ok(!calls.some(([,p])=>p==='/api/providers/check'),'Navigation must not probe a model');
+ await page.locator('#check-local').click();
+ await page.waitForFunction(()=>document.querySelector('#check-local-status').textContent.includes('Model missing'));
+ assert.deepEqual(calls.filter(([,p])=>p==='/api/providers/check'),[['GET','/api/providers/check']]);
+ await page.locator('nav a[href="#tasks"]').click();
+ await page.getByText('Not detected',{exact:true}).filter({visible:true}).waitFor();
+ assert.equal(await page.locator('#job-kind option[value="desktop-list"]').evaluate(e=>e.disabled),true);
+ await page.getByRole('link',{name:'Editor setup'}).click();
+ await page.waitForFunction(()=>document.activeElement.id==='setup-editor');
+ // Update the fixture clock atomically while the app is serving status checks.
+ const tick=time=>{const fs=require('node:fs'),file=join(folder,'heartbeat','clock');writeFileSync(file+'.next',time);fs.renameSync(file+'.next',file);};
+ tick('1002');await page.getByRole('button',{name:'Refresh worker status'}).click();
+ await page.getByText('Detected at last check',{exact:true}).filter({visible:true}).waitFor();
+ await page.getByRole('link',{name:'Back to task board'}).click();
+ await page.locator('#job-kind').selectOption('desktop-list');
+ await page.locator('#job-text').fill('Keep the typed draft even if the worker leaves.');
+ assert.ok(await page.locator('#prepare-task').isEnabled());
+ tick('1018');
+ await page.getByText('Not detected',{exact:true}).filter({visible:true}).waitFor({timeout:13000});
+ assert.ok(await page.locator('#prepare-task').isDisabled());
+ assert.match(await page.locator('#private-display-info').innerText(),/Your text is still here/);
+ assert.equal(await page.locator('#job-text').inputValue(),'Keep the typed draft even if the worker leaves.');
+ await page.locator('#job-form').evaluate(f=>f.requestSubmit());
+ await page.locator('#job-kind').selectOption('digest');
+ assert.ok(await page.locator('#prepare-task').isEnabled());
+ assert.equal(calls.filter(([m])=>m==='POST').length,0,'An unavailable editor must not submit or spend');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.close();
+}
 async function cancelPass(browser,origin){
  const page=await browser.newPage({viewport:{width:320,height:800}});await page.goto(origin+'/#tasks');
  const row=page.locator('#job-list .list-row').filter({hasText:'Running keyboard cancellation fixture.'});await row.waitFor();
@@ -117,9 +163,9 @@ async function cancelPass(browser,origin){
 }
 (async()=>{
  let browser;
- try{const server=await start('live'),paused=await start('paused');
+ try{const server=await start('live'),paused=await start('paused'),heartbeat=await start('heartbeat');
  browser=await chromium.launch(process.env.DAYMARK_TEST_BROWSER?{executablePath:process.env.DAYMARK_TEST_BROWSER}:{});
- await browserPass(browser,server);await cancelPass(browser,paused);
- console.log('Passed: local desk, Worksheet, proposals, task approval/result, refresh focus, history, running cancellation, routines, setup and responsive routes.');
+ await browserPass(browser,server);await cancelPass(browser,paused);await connectionPass(browser,heartbeat);
+ console.log('Passed: local desk, Worksheet, proposals, task approval/result, refresh focus, history, running cancellation, routines, setup, worker heartbeat expiry and responsive routes.');
  }finally{await browser?.close();await Promise.all(fixtures.map(clean));rmSync(folder,{recursive:true,force:true});}
 })().catch(err=>{console.error(err);process.exitCode=1});

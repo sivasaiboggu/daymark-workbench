@@ -107,3 +107,9 @@ textarea{resize:vertical;min-height:58px}input,select{min-height:41px}.btn,.inli
   body:not([data-view=chat]) .hero h1{font-size:2.12rem;margin-bottom:4px}
   .plot{align-self:center;margin-top:0}
 }
+
+.connection-strip{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 0 14px;padding:8px 10px;border:1px solid var(--line);background:#f7f7ef;font-size:.81rem}
+.connection-strip>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.connection-strip>a{font-weight:650;color:var(--leaf)}
+#task-worker-status:not([data-status=available]){border-color:#dfc898;background:#fff4d8;color:#684e28}
+.editor-setup h3{margin-top:0}.editor-setup a:not(.inline-action){text-decoration:underline}
+.setup h3:focus{outline:2px solid #a55019;outline-offset:4px}.setup h3{scroll-margin-top:24px}
