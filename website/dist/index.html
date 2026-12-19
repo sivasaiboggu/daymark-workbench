@@ -28,24 +28,39 @@
 
 <div class="hero-layout">
   <div class="hero-intro">
-    <a class="badge" href="#setup"><span></span> Open-source preview 0.2 <span aria-hidden="true">↗</span></a>
-    <h1 id="title">Give work<br> a <em>clear trail.</em></h1>
-    <p>Your AI teammates keep their own memory, prepare jobs for review, and run on a computer you control.</p>
-    <div class="ctas"><a class="button primary download" role="button" aria-disabled="true" aria-describedby="release-top"><svg aria-hidden="true"><use href="#win"/></svg>Download for Windows<svg class="end" aria-hidden="true"><use href="#down"/></svg></a>
+    <a class="badge" href="#setup"><span></span> Open-source preview 0.2 <span aria-hidden="true">›</span></a>
+    <h1 id="title">Small jobs.<br> <em>Visible steps.</em></h1>
+    <p>Turn notes into follow-ups, briefs, or a sorted list. You see the input, decide what runs, and keep the result.</p>
+    <div class="ctas"><a class="button primary try-workbench" href="#demo">Try the workbench <svg class="end" aria-hidden="true"><use href="#arrow"/></svg></a><a hidden class="button primary download" role="button" aria-disabled="true" aria-describedby="release-top"><svg aria-hidden="true"><use href="#win"/></svg>Download for Windows<svg class="end" aria-hidden="true"><use href="#down"/></svg></a>
     <a class="button secondary github" href="https://github.com/sivasaiboggu/daymark-workbench"><svg aria-hidden="true"><use href="#git"/></svg>View on GitHub</a></div>
     <p id="release-top" class="release-note">The public Windows installer isn’t available yet.</p>
-    <a class="see-demo" href="#demo"><span class="thread-knot" aria-hidden="true"></span>Follow an example job <span aria-hidden="true">↘</span></a>
+    <div class="guide-motion"><span id="motion-tools" class="motion-tools" hidden><button id="motion-toggle" type="button" aria-pressed="false">Pause motion</button></span></div>
   </div>
-  <figure class="plate">
-    <div class="plate-canvas">
-      <img src="thread-plate.svg" width="576" height="434" alt="Illustration of meeting notes moving from input to review, the local worker, and two recorded follow-ups." fetchpriority="high">
-      <svg class="fiber-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 434" aria-hidden="true" fill="none">
-        <path class="fiber-route" pathLength="1" d="M19 138H45Q48 138 55 138H66 M199 136h41q18 0 18-18V98q0-14 14-14h57q21 0 21 21v28q0 13 17 13h11 M518 192h21q16 0 16 16v27q0 19-18 19H355 M240 269h-28q-21 0-21 20v5q0 21-21 21h-9 M86 355h-45q-16 0-16 16v13"/>
-        <g class="fiber-ports"><circle cx="55" cy="138" r="3.7"/><circle cx="367" cy="146" r="3.7"/><circle cx="364" cy="254" r="3.7"/><circle cx="161" cy="315" r="3.7"/></g>
-      </svg>
-    </div>
-    <figcaption><span><b>01.</b> The Daymark route</span><span id="motion-tools" class="motion-tools" hidden><button id="trace-play" type="button">Replay</button><button id="motion-toggle" type="button" aria-pressed="false">Pause motion</button></span></figcaption>
-  </figure>
+  <section class="field-guide" aria-labelledby="guide-title">
+    <div class="guide-mast"><span>Daymark <i>/</i> Field guide</span><span>File 001</span></div>
+    <h2 id="guide-title">The map drawer.</h2>
+    <p class="guide-lede">Follow three field notes through a private editor job.</p>
+    <fieldset class="guide-stop"><legend>Inspect a step</legend>
+      <input type="radio" id="guide-review" name="guide-stop" value="review" checked><label for="guide-review"><b>01</b>Review</label>
+      <input type="radio" id="guide-worker" name="guide-stop" value="worker"><label for="guide-worker"><b>02</b>Worker</label>
+      <input type="radio" id="guide-result" name="guide-stop" value="result"><label for="guide-result"><b>03</b>Result</label>
+      <div class="guide-scenes">
+        <section class="guide-scene review-scene" aria-label="Review: inspect the exact input">
+          <div class="guide-art"><div class="guide-slip"><span class="slip-folio" aria-hidden="true">Daymark Workbench <i>/</i> Tasks</span><img src="guide-review.webp" width="1120" height="410" alt="Workbench task awaiting approval: sort Tide chart, Field map and Compass card. Approve task and Cancel task are both available."></div></div>
+          <div class="guide-copy"><h3>No approval, no run.</h3><p>The reviewer sees the exact three lines, not a summary. Cancelling here leaves the source untouched.</p></div>
+        </section>
+        <section class="guide-scene worker-scene" aria-label="Worker: a separate display">
+          <div class="guide-art worker-art" aria-hidden="true"><div class="editor-drawing"><span class="editor-knot">Private Linux display</span><div class="editor-frame"><div class="editor-bar"><b>Daymark editor</b><i>3 lines</i></div><div class="editor-lines"><span>03</span>Tide chart<br><span>02</span>Field map<br><span>01</span>Compass card</div><div class="editor-command">Sort lines <b>↵</b></div></div></div></div>
+          <div class="guide-copy"><h3>A desk of its own.</h3><p>On a Linux host you provide, the worker enters the approved text into a temporary editor. It never uses your desktop.</p></div>
+        </section>
+        <section class="guide-scene result-scene" aria-label="Result: read the sorted document">
+          <div class="guide-art"><div class="guide-slip"><span class="slip-folio">Expected document <i>/</i> TXT</span><ol class="result-lines"><li>Compass card</li><li>Field map</li><li>Tide chart</li></ol><a class="example-file" href="field-notes-sorted.txt" download>Download sample .txt <svg aria-hidden="true"><use href="#down"/></svg></a></div></div>
+          <div class="guide-copy"><h3>A file you can keep.</h3><p>A successful job returns the sorted lines shown here. If the editor cannot start, the task is marked failed instead; no document is returned.</p></div>
+        </section>
+      </div>
+    </fieldset>
+    <p class="guide-caption">Review is an actual workbench capture. Worker and Result illustrate a successful run; this page does not start a session.</p>
+  </section>
 </div>
 <div class="demo-head" id="demo">
   <div><p class="kicker section-index"><span>02</span> The workbench</p><h2>Try a real workflow.</h2></div>
@@ -73,7 +88,17 @@
 <p class="pane-label">Context</p><p class="memory-note"><svg aria-hidden="true"><use href="#files"/></svg><span><strong>Saved memory</strong><q id="memory">Keep actions in the order they were raised.</q></span></p>
 <p class="pane-label stages-name">Task timeline</p><ol class="timeline" aria-label="Task timeline"><li data-step="0" aria-current="step"><i></i><span>Draft</span></li><li data-step="1"><i></i><span>Review</span></li><li data-step="2"><i></i><span>Queue</span></li><li data-step="3"><i></i><span>Result</span></li></ol>
 </aside></div></div>
-<p class="demo-caption"><span><span class="demo-dot"></span> Try a teammate and decide what runs.</span><span>Sample data · No model calls</span></p></div></section>
+<p class="demo-caption"><span><span class="demo-dot"></span> Try a teammate and decide what runs.</span><span>Sample data · No model calls</span></p></div>
+<details class="route-appendix"><summary>See how the local queue connects</summary>  <figure class="plate">
+    <div class="plate-canvas">
+      <img src="thread-plate.svg" width="576" height="434" alt="Illustration of meeting notes moving from input to review, the local worker, and two recorded follow-ups." fetchpriority="high">
+      <svg class="fiber-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 434" aria-hidden="true" fill="none">
+        <path class="fiber-route" pathLength="1" d="M19 138H45Q48 138 55 138H66 M199 136h41q18 0 18-18V98q0-14 14-14h57q21 0 21 21v28q0 13 17 13h11 M518 192h21q16 0 16 16v27q0 19-18 19H355 M240 269h-28q-21 0-21 20v5q0 21-21 21h-9 M86 355h-45q-16 0-16 16v13"/>
+        <g class="fiber-ports"><circle cx="55" cy="138" r="3.7"/><circle cx="367" cy="146" r="3.7"/><circle cx="364" cy="254" r="3.7"/><circle cx="161" cy="315" r="3.7"/></g>
+      </svg>
+    </div>
+    <figcaption><span><b>01.</b> The Daymark route</span><button id="trace-play" type="button">Replay route</button></figcaption>
+  </figure></details></section>
 <section class="features shell" id="features" aria-labelledby="features-title"><div class="section-title"><p class="kicker section-index"><span>03</span> What’s inside</p><h2 id="features-title">Give each teammate a job.</h2><p>Roles, private memory and a review queue. Start with the work you have in front of you.</p></div>
 <div class="cards">
 <article class="feature-card"><div class="diagram sage"><div class="memory-stack"><span><span class="avatar fern" aria-hidden="true"><i></i></span><b>Project desk</b></span><i></i><i></i><small>↳ Saved memory</small></div></div><h3>Keep separate memories.</h3><p>A project bot remembers how you like follow-ups. The reading bot keeps its own role and history.</p></article>
@@ -91,7 +116,7 @@
 <details open><summary>What happens after downloading?</summary><p>The .exe does not start automatically. On your Windows PC, open the downloaded installer and follow its prompts.</p></details>
 <details><summary>How do I try local AI chat?</summary><p><a href="https://ollama.com/download">Install Ollama</a> separately, run <code>ollama pull qwen2.5:0.5b</code>, then use Setup → Check local connection in Daymark. No API key is needed.</p></details>
 <details><summary>Where are my notes and jobs stored?</summary><p>On the computer running Daymark. The database isn’t encrypted by Daymark. Keep this single-user preview private and don’t expose it on the public internet.</p></details>
-<details><summary>What can the worker actually run?</summary><p>It turns text you provide into briefs, follow-ups or reading digests. It isn’t a browser, shell or external account integration. It runs on your PC or a private Linux VM you provide; no hosted computer is included.</p></details>
+<details><summary>What can the worker actually run?</summary><p>The three text jobs create briefs, follow-ups, or digests. An optional private Linux worker can also make checklists or sort lines in its own editor. You provide the host; there’s no hosted VM, browser, or general desktop control.</p></details>
 </div></section>
 </main>
 <footer class="shell foot"><a class="brand" href="#home"><img src="mark.svg" width="25" height="25" alt="">daymark<span>.</span></a><p>Workbench · Preview 0.2</p><a class="footer-source github" href="https://github.com/sivasaiboggu/daymark-workbench">View on GitHub ↗</a></footer>
