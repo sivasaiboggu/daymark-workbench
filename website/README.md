@@ -42,3 +42,10 @@ The scripted walkthrough never runs a Daymark task. In the app, a schedule puts 
 8. Timing must never control access. Direct state selection, keyboard, pause, reset and reduced motion work without waiting for transitions.
 9. Lower blocks need a reason to exist. They now explain roles, repeatable routines, model choice and how to start from source in that order.
 10. Visual polish must not add third-party requests. Graphics are local HTML/CSS, a local WebP and the existing SVG; no remote fonts, trackers, extra library or network calls.
+
+### Editing the landing styles
+
+Edit `dist/styles.css` (base) or `dist/ledger.css` (Dispatch Ledger), then run
+`node website/sync-layout.cjs` from the repository root. Both layers ship in
+the HTML together, so a stale or missing stylesheet cannot split the layout.
+The static test checks that the inline copy matches the source styles.

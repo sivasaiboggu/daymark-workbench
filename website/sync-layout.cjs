@@ -1,0 +1,10 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(__dirname, "dist");
+const read = name => fs.readFileSync(path.join(root, name), "utf8");
+const html = read("index.html");
+const css = ["styles.css", "ledger.css"].map(name => read(name).trimEnd()).join("\n");
+if (/<\/style\b/i.test(css)) throw new Error("Unexpected HTML closing tag in stylesheet");
+const block = /(<style id="daymark-layout">\n)[\s\S]*?(\n<\/style>)/;
+if (!block.test(html)) throw new Error("Inline layout block is missing");
+fs.writeFileSync(path.join(root, "index.html"), html.replace(block, (_, before, after) => before + css + after));

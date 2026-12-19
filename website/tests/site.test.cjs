@@ -126,3 +126,12 @@ test("the scheduled walkthrough is separate from the sample sandbox and approval
   assert(!ledger.includes("fetch("));
   assert.match(ledger,/index === 1/);
 });
+
+test("the complete layout ships atomically with the HTML", () => {
+ const html=fs.readFileSync("dist/index.html","utf8");
+ const match=html.match(/<style id="daymark-layout">\n([\s\S]*?)\n<\/style>/);
+ assert.ok(match, "the page must be styled without fetching an external stylesheet");
+ assert.doesNotMatch(html,/<link[^>]+rel="stylesheet"/);
+ const css=["dist/styles.css","dist/ledger.css"].map(path=>fs.readFileSync(path,"utf8").trimEnd()).join("\n");
+ assert.equal(match[1],css,"refresh the inline styles after editing their source files");
+});

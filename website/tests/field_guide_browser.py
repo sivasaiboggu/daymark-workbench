@@ -34,6 +34,9 @@ def main():
                     page = ctx.new_page()
                     faults = []
                     def gate(route):
+                        if urlsplit(route.request.url).path.rsplit("/", 1)[-1] in ("styles.css", "ledger.css"):
+                            faults.append("Layout depends on a legacy stylesheet: " + route.request.url)
+                            return route.abort()
                         if not route.request.url.startswith(origin):
                             faults.append(route.request.url)
                             return route.abort()
