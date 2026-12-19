@@ -142,11 +142,14 @@ class TaskQueue:
             db.execute("INSERT INTO runner_presence(role,seen) VALUES('private_editor',?) ON CONFLICT(role) DO UPDATE SET seen=excluded.seen",(int(self.clock()),))
         return True
 
+    @staticmethod
+    def _recent_editor(db,now):
+        return db.execute("SELECT 1 FROM runner_presence WHERE role='private_editor' AND seen BETWEEN ? AND ?",(now-15,now)).fetchone() is not None
+
     def display_available(self):
         if desktop.runtime(): return True
-        now=int(self.clock())
         with self._db() as db:
-            return db.execute("SELECT 1 FROM runner_presence WHERE role='private_editor' AND seen BETWEEN ? AND ?",(now-15,now)).fetchone() is not None
+            return self._recent_editor(db,int(self.clock()))
 
     def submit(self,bot_id,kind,text,idempotency_key,ttl=3600):
         if not _positive(bot_id):raise QueueError(400,"Choose a teammate.")
@@ -157,7 +160,6 @@ class TaskQueue:
         if kind in desktop.TASKS:
             try: desktop.validate(text)
             except ValueError as ex: raise QueueError(400,str(ex))
-            if not self.display_available(): raise QueueError(503,"Private editor needs Linux with Xvfb, xauth and Tk. Other local tasks still work.")
         if not isinstance(idempotency_key,str) or _KEY.fullmatch(idempotency_key) is None:
             raise QueueError(400,"A stable request identifier (8–100 characters) is required.")
         if type(ttl) is not int or not 30<=ttl<=86400:raise QueueError(400,"Task lifetime must be 30 seconds to one day.")
@@ -169,6 +171,10 @@ class TaskQueue:
                 if (found["kind"],found["input"],found["ttl"])!=(kind,text,ttl):
                     raise QueueError(409,"This request identifier already refers to different input.")
                 return self._present(db,found)
+            # A replay returns the durable record even after its worker goes offline.
+            # Availability still gates new editor jobs, inside the same transaction.
+            if kind in desktop.TASKS and not (desktop.runtime() or self._recent_editor(db,now)):
+                raise QueueError(503,"Private editor needs Linux with Xvfb, xauth and Tk. Other local tasks still work.")
             active="state IN ('pending','queued','running')"
             if (db.execute("SELECT COUNT(*) FROM runner_jobs WHERE "+active+" AND bot_id=?",(bot_id,)).fetchone()[0]>=12
                 or db.execute("SELECT COUNT(*) FROM runner_jobs WHERE "+active).fetchone()[0]>=96

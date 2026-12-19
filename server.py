@@ -380,19 +380,23 @@ class Workbench:
                 if type(on) is not bool: raise Problem(400,"Invalid routine state.")
                 row=db.execute("SELECT * FROM routines WHERE id=?",(i,)).fetchone()
                 if not row:raise Problem(404,"Routine not found.")
+                if bool(row["enabled"])==on:return {"ok":True}
                 db.execute("UPDATE routines SET enabled=?,next_due=? WHERE id=?",(int(on),int(time.time())+row["minutes"]*60,i))
                 self.audit(db,("Resumed: " if on else "Paused: ")+row["title"]+".")
             else: raise Problem(404,"Route not found.")
         return {"ok":True}
 
     def tick(self,now=None):
-        now=int(time.time()) if now is None else now
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            due=db.execute("SELECT * FROM routines WHERE enabled=1 AND next_due<=? ORDER BY next_due LIMIT 64",(now,)).fetchall()
+            now=int(time.time()) if now is None else now
+            due=db.execute("SELECT * FROM routines WHERE enabled=1 AND next_due<=? ORDER BY next_due,id LIMIT 64",(now,)).fetchall()
             for r in due:
                 db.execute("INSERT INTO actions(bot_id,kind,title,body,at) VALUES(?,?,?,?,?)",(r["bot_id"],"note",r["title"],r["body"],stamp()))
-                db.execute("UPDATE routines SET next_due=? WHERE id=?",(now+60*r["minutes"],r["id"]))
+                # Coalesce missed intervals without shifting the cadence every time the poll is late.
+                interval=60*r["minutes"]
+                next_due=r["next_due"]+((now-r["next_due"])//interval+1)*interval
+                db.execute("UPDATE routines SET next_due=? WHERE id=?",(next_due,r["id"]))
                 self.audit(db,"Routine opened a review: "+r["title"]+".")
             return len(due)
 

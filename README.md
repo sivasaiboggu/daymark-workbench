@@ -75,7 +75,7 @@ Set `DAYMARK_GGUF_RUNNER` to the trusted absolute path of the built executable a
 | --- | --- |
 | Teammates | Create named roles, maintain per-bot memory and separate persistent conversations. |
 | Review queue | Save notes or hand off to a different teammate after one explicit approval. Rejected requests cannot run; concurrent double-approval cannot duplicate a note. |
-| Routines | Create, pause, and resume fixed-interval reminders. A server tick checks roughly every three seconds. Stopping the server stops the scheduler; one catch-up request per overdue routine is created on restart, not one per missed interval. |
+| Routines | Create, pause, and resume fixed-interval reminders. A server tick checks roughly every three seconds. Stopping the server stops the scheduler; one catch-up request per overdue routine is created on restart, not one per missed interval. A catch-up keeps the original cadence; retrying the same pause or resume request does not change it. |
 | Task computer | Submit pasted text for a brief, follow-up extraction, or a reading digest. Review before dispatch. The typed worker processes only these fixed local transforms, persists job state and records cancellation/expiry. An abandoned lease has a bounded delayed retry; restarts do not reset it. It is not a web browser or a shell. See [worker guide](typed_runner/README.md). |
 | History | A local activity journal records creations and decisions, not provider credentials. It is not a tamper-resistant audit system. |
 | Providers | Free local Ollama or optional native Qwen GGUF; server-side OpenAI BYOK; separate no-model worksheet command. |

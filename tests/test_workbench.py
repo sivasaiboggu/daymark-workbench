@@ -209,6 +209,36 @@ class WorkbenchTest(unittest.TestCase):
         self.assertEqual(self.w.state()["actions"][0]["status"],"pending")
         self.assertFalse(self.calls);self.w.act("routine-toggle",{"id":1,"enabled":False})
         self.assertEqual(self.w.tick(due+100000),0)
+    def test_routine_catchup_keeps_its_cadence_and_replays_are_noops(self):
+        self.w.act("routines",{"bot_id":3,"title":"Weekly review","body":"Read the sample note","minutes":60})
+        due=self.w.state()["routines"][0]["next_due"]
+        wake=due+3*3600+17
+        self.assertEqual(self.w.tick(wake),1)
+        self.assertEqual(Workbench(self.db).tick(wake),0)
+        state=self.w.state()
+        self.assertEqual(state["routines"][0]["next_due"],due+4*3600)
+        self.assertGreater(state["routines"][0]["next_due"],wake)
+        self.assertEqual([review["status"] for review in state["actions"]],["pending"])
+        self.assertEqual(state["notes"],[])
+        self.assertEqual(state["jobs"],[])
+        self.w.act("routine-toggle",{"id":1,"enabled":True})
+        self.assertEqual(self.w.state()["routines"],state["routines"])
+        self.assertEqual(self.w.state()["events"],state["events"])
+        self.assertEqual(Workbench(self.db).tick(due+4*3600-1),0)
+        self.assertEqual(self.w.tick(due+4*3600),1)
+        self.assertEqual(self.w.state()["routines"][0]["next_due"],due+5*3600)
+        checkpoint=self.w.state()
+        self.assertEqual([review["status"] for review in checkpoint["actions"]],["pending","pending"])
+        self.assertEqual(checkpoint["notes"],[])
+        self.assertEqual(checkpoint["jobs"],[])
+        review=checkpoint["actions"][0]["id"]
+        self.w.act("decide",{"id":review,"decision":"approve"})
+        self.assertEqual([note["body"] for note in self.w.state()["notes"]],["Read the sample note"])
+        with self.assertRaises(Problem) as repeated:
+            self.w.act("decide",{"id":review,"decision":"approve"})
+        self.assertEqual(repeated.exception.status,409)
+        self.assertEqual(len(self.w.state()["notes"]),1)
+
     def test_unknown_actions_and_bad_inputs(self):
         for route,data in [("actions",{"bot_id":1,"kind":"external","title":"Example","body":"A"}),("routines",{"bot_id":1,"title":"X","body":"Y","minutes":0}),("memory",{"bot_id":99,"memory":"unknown"}),("other",{})]:
             with self.assertRaises(Problem):self.w.act(route,data)
