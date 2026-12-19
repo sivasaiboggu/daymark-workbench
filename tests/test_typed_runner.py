@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from unittest.mock import patch
 from typed_runner import QueueError, TaskQueue, transform
 
@@ -133,7 +133,8 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(self.q.list_for(1)[0]["state"],"expired")
     def test_migration_preserves_legacy_work_and_is_concurrent(self):
         old=self.path.with_name("legacy.db")
-        with sqlite3.connect(old) as db:
+        # sqlite3's own context manager commits or rolls back, but leaves the file open.
+        with closing(sqlite3.connect(old)) as db, db:
             db.executescript("""
             CREATE TABLE runner_jobs(
               id INTEGER PRIMARY KEY AUTOINCREMENT, bot_id INTEGER NOT NULL, key TEXT NOT NULL,
