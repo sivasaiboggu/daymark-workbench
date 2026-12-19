@@ -6,6 +6,14 @@ A small team of persistent assistants that runs on your computer. Give each team
 
 ![Review a proposed teammate handoff or note before it is saved](docs/workspace.png)
 
+## Find your way around the workbench
+
+On **Desk**, select a name in the agent roster or use **Working with** to switch conversations. **Use Worksheet** selects the no-model template and focuses your draft; it does not send anything. **Next decisions** separates proposals across the workspace from tasks waiting for the current agent.
+
+**Tasks** puts work needing approval before running or closed work. Filter its status or open **Task history** to inspect recorded worker transitions. Approvals, cancellation and results use the same local queue as before. The activity timeline and all eight views work at phone widths. Motion follows your device’s reduced-motion setting; the app loads no external graphics, fonts or scripts.
+
+These interface changes apply to this source checkout. An older Windows release does not update itself.
+
 ## What changed in the second preview
 
 - A worker interruption no longer means an immediate restart or a stuck job. Approved jobs wait before retrying, keep their retry schedule after a restart, and stop at their deadline or after three starts. Cancelling a job also invalidates a late worker result. The Tasks view shows when a retry is scheduled and keeps active approvals visible even when newer jobs fill the history.
@@ -75,6 +83,8 @@ Keep this service on loopback on a trusted single-user computer; **do not expose
 ```sh
 python3 -m unittest discover -s tests -v
 ```
+
+For the optional UI regression, make Playwright and its Chromium available to Node, then run `node tests/workbench_ui.cjs`. To use an existing Chromium binary set `DAYMARK_TEST_BROWSER`; set `DAYMARK_TEST_PYTHON` to override the Python executable. The test uses temporary local SQLite data, refuses external browser requests, and removes its data at exit. It checks task approval, running cancellation, focus across polling, the no-key path, local diagnostics, and 320/390-pixel layouts.
 
 The backend suites exercise real localhost HTTP, persistence, bot-scoped context, single-use approvals, scheduled catch-up, provider payloads, local-model diagnostics, crash recovery, retry delays and failure handling. The authenticated cloud adapter is tested with fixtures; no paid API call was made. See [Ollama chat documentation](https://docs.ollama.com/api/chat) and [the OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses/create). The model and inference libraries carry their own licenses.
 

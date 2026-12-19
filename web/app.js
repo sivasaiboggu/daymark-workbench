@@ -88,7 +88,7 @@ function render(){
  $('desk-task-count').textContent=String(jobs.filter(j=>j.status==='pending').length);
  const filter=$('job-filter').value;
  const shown=jobs.filter(j=>filter==='all'||(filter==='running'?openTask(j.status):filter==='closed'?groupWeight(j.status)===2:j.status===filter));
- $('job-total').textContent=shown.length+' of '+counted(jobs.length,'task');
+ $('job-total').textContent=filter==='all'?counted(jobs.length,'task'):shown.length+' of '+counted(jobs.length,'task');
  list('job-list',shown.map(j=>{const name={brief:'Prepare a brief',followups:'Extract follow-ups',digest:'Create a digest'}[j.kind]||j.kind;
  const awaiting=j.status==='pending';
  const actions=[];if(awaiting)actions.push(button('Approve task','',()=>write('/api/job-decision',{bot_id:selected().id,id:j.id,decision:'approve'},'Task approved.')));if(awaiting||j.status==='queued'||j.status==='running')actions.push(button('Cancel task','subtle',()=>write('/api/job-decision',{bot_id:selected().id,id:j.id,decision:'cancel'},'Task cancelled.')));

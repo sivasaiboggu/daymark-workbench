@@ -101,3 +101,9 @@ textarea{resize:vertical;min-height:58px}input,select{min-height:41px}.btn,.inli
 }
 
 #desk-roster{max-height:330px;overflow:auto;overscroll-behavior:contain}.roster-pick:focus-visible{outline-offset:-3px}
+
+@media(max-width:660px){
+  body:not([data-view=chat]) .hero{padding:12px 0}
+  body:not([data-view=chat]) .hero h1{font-size:2.12rem;margin-bottom:4px}
+  .plot{align-self:center;margin-top:0}
+}
