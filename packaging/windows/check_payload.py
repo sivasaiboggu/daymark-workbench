@@ -63,10 +63,15 @@ def main():
             if name!="python314._pth":assert (d/"runtime"/name).read_bytes()==z.read(name)
         assert set(p.name for p in (d/"runtime").iterdir())==set(z.namelist())
         print(f"{len(z.namelist())-1} original runtime files equal PSF package; only ._pth changed.")
-    for exe in [*a.dist.glob("*.exe"),d/"runtime/python.exe",d/"runtime/python314.dll",d/"runtime/_sqlite3.pyd",d/"runtime/sqlite3.dll"]:
+    def machine(exe):
         b=exe.read_bytes();hdr=struct.unpack_from("<I",b,0x3c)[0]
-        assert b[hdr:hdr+4]==b"PE\0\0" and struct.unpack_from("<H",b,hdr+4)[0]==0x8664
-    print("Installer, interpreter, CPython, SQLite extension and DLL are PE AMD64.")
+        assert b[hdr:hdr+4]==b"PE\0\0",exe
+        return struct.unpack_from("<H",b,hdr+4)[0]
+    setup=a.dist/"Daymark-Workbench-0.2.0-Windows-x64-Setup.exe"
+    assert machine(setup)==0x014C,setup
+    for f in ("python.exe","python314.dll","_sqlite3.pyd","sqlite3.dll"):
+        assert machine(d/"runtime"/f)==0x8664, f
+    print("Standard x86 setup stub; interpreter, CPython and SQLite are native PE AMD64.")
     smoke(d/"app")
     print("Extracted app passed: page/assets, actors, host rejection, worksheet, approvals, execution, port collision, immediate relaunch and SQLite persistence.")
 if __name__=="__main__":main()

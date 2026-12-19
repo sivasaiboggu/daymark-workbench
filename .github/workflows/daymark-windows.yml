@@ -50,7 +50,7 @@ jobs:
             if ($LASTEXITCODE -notin 0, 3010) { throw 'Pinned NSIS installation failed.' }
           }
           if (!(Test-Path $nsis) -or ((& $nsis /VERSION | Out-String).Trim()) -ne "v$version") {
-            throw 'Expected NSIS 3.11, including its 64-bit target.'
+            throw 'Expected standard NSIS 3.11.'
           }
           # build.py fetches the official PSF x64 runtime and checks its
           # pinned SHA-256 before any executable is used or distributed.

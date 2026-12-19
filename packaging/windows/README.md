@@ -1,12 +1,12 @@
 # Windows desktop distribution
 
-This recipe builds a standalone x64 NSIS installer. It includes the unmodified Daymark application files, the official CPython 3.14.11 x64 embeddable runtime and SQLite, the desktop launcher, and a per-user setup/uninstaller. It does not install a model, touch system Python, configure PATH, register an auto-start, contact a cloud service, or request elevation. See Windows-Guide.txt for user instructions.
+This recipe builds a standalone installer for native x64 Windows. The NSIS setup UI uses the standard x86 Unicode stub, checks the Windows architecture before writing files, and registers uninstallation in the 64-bit registry view. The installed Python, SQLite and desktop application run natively as x64. It includes the unmodified Daymark application files, the official CPython 3.14.11 x64 embeddable runtime and SQLite, the desktop launcher, and a per-user setup/uninstaller. It does not install a model, touch system Python, configure PATH, register an auto-start, contact a cloud service, or request elevation. See Windows-Guide.txt for user instructions.
 
 Place this folder at packaging/windows in the Daymark project. With Python 3.10+ and NSIS 3.11+ available:
 
     python packaging/windows/build.py --source . --out dist
 
-Supply --runtime PATH for an offline build, and --makensis PATH for an explicitly installed compiler. The runtime ZIP must match the SHA-256 digest published at https://www.python.org/downloads/release/python-31411/. NSIS needs the amd64-unicode stub and plugins. The app's isolated import path is the only change to the official embed distribution. The EXE is unsigned; authenticating the Python ZIP does not sign the installer.
+Supply --runtime PATH for an offline build, and --makensis PATH for an explicitly installed compiler. The runtime ZIP must match the SHA-256 digest published at https://www.python.org/downloads/release/python-31411/. Standard Windows NSIS installs the x86 Unicode stub and plugins; no optional installer target is needed. The app's isolated import path is the only change to the official embed distribution. The EXE is unsigned; authenticating the Python ZIP does not sign the installer.
 
 Verify clean install, loopback and uninstallation in a disposable native Windows x64 account, with no pre-existing Daymark installation:
 

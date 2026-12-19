@@ -1,5 +1,6 @@
 Unicode true
-Target amd64-unicode
+; The standard 32-bit setup stub installs only the native x64 application.
+Target x86-unicode
 RequestExecutionLevel user
 ManifestDPIAware true
 SetCompressor /SOLID lzma
@@ -8,6 +9,7 @@ OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\Daymark Workbench"
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
+!include "x64.nsh"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DaymarkWorkbench"
 !define MUI_ICON "${RECIPE}/daymark.ico"
 !define MUI_UNICON "${RECIPE}/daymark.ico"
@@ -41,6 +43,12 @@ BrandingText "Daymark Workbench 0.2"
 !macroend
 
 Function .onInit
+  ${IfNot} ${IsNativeAMD64}
+    IfSilent +2
+    MessageBox MB_ICONSTOP|MB_OK "Daymark Workbench requires an Intel or AMD x64 Windows PC. This installer does not support 32-bit or ARM64 PCs."
+    SetErrorLevel 5
+    Abort
+  ${EndIf}
   SetShellVarContext current
   SetRegView 64
   !insertmacro RefuseIfRunning
