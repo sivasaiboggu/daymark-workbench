@@ -1,8 +1,13 @@
-# Daymark field guide
-A dependency-free, original public product page for Daymark Workbench. Serve **dist/**, not this repository or the private app code. No analytics, remote fonts, model or live workspace access. The two in-browser examples are deterministic illustrations, not a hosted app.
+# Daymark Workbench landing page
 
-## Test
-From this directory: `node --test tests/site.test.cjs`.
+Serve `dist/` as a static directory. The product walkthrough is an interactive, deterministic sample made for the site. It does not run a Daymark workspace, call a model, or connect to an account. The public source link points to the Daymark Workbench repository.
 
-## Release handoff
-Edit `dist/release.js` only after verifying the public installer, its Windows provenance and direct downloads without GitHub login. `windows` accepts `downloads/Daymark-Setup.exe` on the same HTTPS site or the verified GitHub release asset under the named Daymark repository on sivasaiboggu. Set `installerNote` to the verified platform/signing note. Keep `repositoryPublic: false` unless the workbench repository has actually been made public. In the default state both EXE buttons stay disabled with an explanation, and the GitHub link warns that private repository access is required. No installer runs on click. Public hosting should return application/octet-stream and Content-Disposition: attachment for EXE downloads. Asset URLs are never discovered from an untrusted query string.
+Run `node --test tests/site.test.cjs` from this directory. No dependency install or build is required.
+
+## Windows release
+
+Keep both Download controls unavailable until the exact verified Windows EXE is publicly downloadable without login. Then set `dist/release.js` to the direct release asset URL under `github.com/sivasaiboggu/daymark-workbench/releases/download/` (or a separately approved installer on this same HTTPS host under `downloads/`), with the verified platform/signing note. Product links never run an installer automatically.
+
+## Animation dependency
+
+The checked-in browser distribution only: [Motion](https://github.com/motiondivision/motion) 12.23.26, downloaded as the official npm release without running scripts. The MIT notice is in `dist/vendor/MOTION-LICENSE.md`. Bundle SHA-256: `58ad8252f2a96b06d7a08c89bf1c7750c75b72b3502a4b536fe6b4605b90a01e`. The package archive is not published with the site. Motion is used for the app-window entrance, demo changes and feature reveals. All effects are skipped when reduced motion is preferred; the UI also works if the library is unavailable.

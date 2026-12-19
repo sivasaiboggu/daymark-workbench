@@ -1,47 +1,80 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f5f2e8"><meta name="description" content="Meet Daymark Workbench: a private team of local assistants with memory, scheduled reviews, and an approval queue. Try the interactive walkthrough.">
-<title>Daymark Workbench · Your local crew</title><link rel="icon" type="image/svg+xml" href="mark.svg"><link rel="stylesheet" href="styles.css">
-<script src="release.js" defer></script><script src="app.js" defer></script></head>
-<body><a class="skip" href="#main">Skip to main content</a>
-<header class="mast shell"><a class="brand" href="#main" aria-label="Daymark home"><img src="mark.svg" alt="" width="31" height="31">Daymark</a><nav aria-label="Primary"><a href="#bench">Walkthrough</a><a href="#fieldguide">Field guide</a><a class="nav-install" href="#install">Install <span aria-hidden="true">↓</span></a></nav></header>
-<main id="main">
-<section class="hero shell" aria-labelledby="title"><div class="hero-text">
-<div class="eyebrow"><i class="status-dot"></i> Local-first software <span class="rule"></span> No. 02</div>
-<h1 id="title">A workbench<br> for your <em>bots.</em></h1>
-<p class="lede">Give each teammate a role and a memory. Review what they propose, then let your computer do the work.</p>
-<div class="ctas"><a class="btn primary download" aria-disabled="true" aria-describedby="release-top"><span class="win" aria-hidden="true">⊞</span> Download for Windows <span aria-hidden="true">↓</span></a>
-<a class="btn secondary github" href="https://github.com/sivasaiboggu/daymark-workbench">View on GitHub <span aria-hidden="true">↗</span></a></div>
-<p class="caption release-note" id="release-top">Public installer not yet available. GitHub repository is private.</p>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f8f9f4"><meta name="description" content="Daymark is an open-source desktop workbench where your local AI teammates build memories, prepare drafts and queue work for review.">
+<title>Daymark | An open-source workbench for local AI teammates</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css">
+<script defer src="vendor/motion-12.23.26.min.js"></script><script defer src="release.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<a href="#home" class="skip">Skip to content</a>
+<svg class="symbol-bank" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="win" viewBox="0 0 20 20"><path fill="currentColor" d="M1 1.4h8v8H1zm9.6 0h8.4v8h-8.4zM1 11h8v8H1zm9.6 0h8.4v8h-8.4z"/></symbol>
+<symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.1c-3.12.67-3.78-1.32-3.78-1.32-.51-1.29-1.24-1.64-1.24-1.64-1.02-.7.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 1.71 2.62 1.22 3.25.93.1-.72.39-1.22.71-1.49-2.49-.28-5.1-1.24-5.1-5.54 0-1.23.44-2.23 1.15-3.02-.12-.28-.5-1.42.11-2.96 0 0 .93-.3 3.08 1.15a10.65 10.65 0 0 1 5.61 0c2.14-1.45 3.08-1.15 3.08-1.15.61 1.54.23 2.68.11 2.96.72.79 1.15 1.79 1.15 3.02 0 4.31-2.62 5.25-5.12 5.53.4.35.76 1.03.76 2.08v3.08c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="files" viewBox="0 0 24 24"><path d="M8 4h11v13H8zm-3 4v12h10M11 8h5m-5 3h5m-5 3h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<header><div class="shell top">
+<a class="brand" href="#home"><img src="mark.svg" width="29" height="29" alt="">daymark<span>.</span></a>
+<nav aria-label="Primary"><a href="#demo">Try Daymark</a><a class="nav-feature" href="#features">Features</a><a href="#setup">Setup</a></nav>
+<a class="header-code github" aria-label="View Daymark on GitHub" href="https://github.com/sivasaiboggu/daymark-workbench"><svg aria-hidden="true"><use href="#git"/></svg><span>GitHub</span></a>
+</div></header>
+<main id="home">
+<section class="hero shell" aria-labelledby="title">
+<div class="hero-intro">
+<a class="badge" href="#setup"><span></span> Open-source preview 0.2 <span aria-hidden="true">↗</span></a>
+<h1 id="title">Your AI teammates.<br><em>On your own computer.</em></h1>
+<p>Give each bot a role and a memory. They prepare the work. You decide what gets done.</p>
+<div class="ctas"><a class="button primary download" role="button" aria-disabled="true" aria-describedby="release-top"><svg aria-hidden="true"><use href="#win"/></svg>Download for Windows<svg class="end" aria-hidden="true"><use href="#down"/></svg></a>
+<a class="button secondary github" href="https://github.com/sivasaiboggu/daymark-workbench"><svg aria-hidden="true"><use href="#git"/></svg>View on GitHub</a></div>
+<p id="release-top" class="release-note">The public Windows installer isn’t available yet.</p>
 </div>
-<figure class="hero-art" aria-label="Illustrated Daymark routing slip with memory, review and completed work.">
-<div class="art-cross tl">+</div><div class="art-cross br">+</div><div class="art-meta">DAYMARK FIELD SYSTEMS</div>
-<svg class="map" aria-hidden="true" viewBox="0 0 500 400" preserveAspectRatio="xMidYMid meet">
-<g fill="none" stroke="#729381" stroke-width="1"><path d="M-20 302c79-127 89 84 189 1s62-150 172-173 54-85 171-90M-20 322c79-127 89 84 189 1s62-150 172-173 54-85 171-90M-20 342c79-127 89 84 189 1s62-150 172-173 54-85 171-90M-20 362c79-127 89 84 189 1s62-150 172-173 54-85 171-90M-20 382c79-127 89 84 189 1s62-150 172-173 54-85 171-90"/></g><g fill="none" stroke="#e7c587" stroke-width=".85" opacity=".8"><circle cx="373" cy="106" r="85"/><circle cx="373" cy="106" r="72" stroke-dasharray="1 6"/><path d="M276 106h194M373 10v194"/></g></svg>
-<div class="folio-back"></div><div class="folio"><div class="folio-top"><span>FORM / DM–02</span><span>◉</span></div><div class="folio-title">Routing slip</div><div class="folio-line"><small>FROM</small><strong>Project desk</strong></div><div class="folio-line"><small>TASK</small><strong>Find the follow-ups</strong></div><div class="folio-line"><small>STATUS</small><strong class="ink-accent">Needs your review</strong></div><div class="bars" aria-hidden="true"></div></div>
-<div class="seal" aria-hidden="true"><svg viewBox="0 0 100 100"><g class="ring"><circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="50" cy="50" r="39" fill="none" stroke="currentColor" stroke-dasharray="1.5 4"/></g><path d="m50 18 8.3 23.7L82 50l-23.7 8.3L50 82l-8.3-23.7L18 50l23.7-8.3z" fill="currentColor"/><circle cx="50" cy="50" r="6" fill="#e8ab73"/></svg></div>
-<figcaption>FIG. 01 <span></span> THE APPROVAL DESK</figcaption>
-</figure></section>
-<div class="indexline shell"><span>FIELD NOTES <b>/</b> 001–003</span><a href="#bench">Scroll to the workbench ↓</a></div>
-<section class="workshop shell" id="bench"><div class="section-head"><div><p class="eyebrow"><span class="num">01</span> The workbench</p><h2>Follow one <em>real workflow.</em></h2></div><p>Choose an example and take the reviewer’s seat. This interactive sample runs in your browser, not in your installed workspace.</p></div>
-<div class="desk"><div class="desk-top"><div><img src="mark.svg" alt="" width="23" height="23"><b>Daymark Workbench</b></div><span class="live-label">Illustrated demo</span></div>
-<div class="desk-body"><aside class="tray"><p class="micro">CASE FILES</p><div role="group" aria-label="Choose a sample">
-<button type="button" class="case current" data-case="0" aria-pressed="true"><span>A</span><strong>Project desk</strong></button><button type="button" class="case" data-case="1" aria-pressed="false"><span>B</span><strong>Reading room</strong></button></div><div class="tray-note"><p class="micro">TEAMMATE MEMORY</p><p id="memory">Keep actions in the order they were raised.</p></div></aside>
-<div class="case-body"><div class="case-h"><p class="micro" id="case-ref">CASE A / FOLLOW-UPS</p><span id="phase" class="phase">Draft</span></div>
-<div id="sample-content" aria-live="polite" aria-atomic="true"><h3 id="sample-title">Find the next steps.</h3><p id="sample-desc">This project desk has a saved preference and three lines of meeting notes. Stage the notes as a local follow-up job.</p><div class="sample-paper"><div class="micro" id="paper-title">PROVIDED NOTES</div><ul id="lines"><li>We reviewed the first prototype.</li><li>TODO: Share the revised sketch.</li><li>Action: Book a test session.</li></ul></div></div>
-<div class="case-actions"><button class="btn demo-btn" id="advance" type="button">Stage job <span aria-hidden="true">→</span></button><button id="decline" class="minor" hidden type="button">Decline</button><button id="reset" class="minor" hidden type="button">Reset sample</button></div><noscript><p class="no-js">Enable JavaScript to try the interactive sample.</p></noscript>
-</div></div><ol class="stepper" aria-label="Task stages"><li data-step="0" aria-current="step">Draft</li><li data-step="1">Review</li><li data-step="2">Queue</li><li data-step="3">Result</li></ol></div></section>
-<section class="guide" id="fieldguide"><div class="shell guide-grid"><div class="guide-heading"><p class="eyebrow"><span class="num">02</span> Field guide</p><h2>What stays<br> on <em>your desk.</em></h2></div><div class="entries">
-<article><span>F.01</span><div><h3>A memory for each role.</h3><p>Your reading assistant can remember how you like notes without inheriting your project assistant’s conversation. You choose what to save or hand off.</p></div></article>
-<article><span>F.02</span><div><h3>A routine asks before it acts.</h3><p>Schedule recurring prompts while the workbench is running. A routine leaves a request for review, not a surprise action or an API bill.</p></div></article>
-<article><span>F.03</span><div><h3>A worker with a clear job.</h3><p>Turn supplied text into a brief, follow-up list or reading digest. Approved jobs have a deadline and a history, and can be cancelled. The worker isn’t a browser or a shell.</p></div></article>
-<article><span>F.04</span><div><h3>Local by default. Cloud by choice.</h3><p>Use a separately installed Ollama model for chat. Worksheet mode works without a model. For optional OpenAI use, keep your key on the server and approve each send.</p></div></article>
-</div></div></section>
-<section class="install shell" id="install"><div><p class="eyebrow"><span class="num">03</span> Getting started</p><h2>Set up your<br> <em>workbench.</em></h2><p class="install-copy">Install the app, choose a teammate, then try a worksheet or connect a local model.</p><a class="btn primary download" aria-disabled="true" aria-describedby="release-bottom"><span class="win" aria-hidden="true">⊞</span> Download for Windows <span aria-hidden="true">↓</span></a><p class="caption release-note" id="release-bottom">Public installer not yet available. GitHub repository is private.</p></div>
-<div class="faq"><details open><summary>What happens when I download?</summary><p>Downloading saves a Windows installer. It doesn’t run automatically. On your Windows PC, open the downloaded .exe and follow the installer prompts.</p></details>
-<details><summary>Do I need a key or a model?</summary><p>No key is needed for local work. The built-in Worksheet mode uses simple rules, not AI. For generated chat, <a href="https://ollama.com/download">install Ollama</a> separately and run <code>ollama pull qwen2.5:0.5b</code>. In Daymark, use Setup → Check local connection.</p></details>
-<details><summary>Where do my notes go?</summary><p>The single-user workbench stores notes and jobs on the computer running it. Its database isn’t encrypted by Daymark. Keep the service private. Local failures never switch you to a cloud model automatically.</p></details>
-<details><summary>Does every bot get a cloud computer?</summary><p>No. The worker runs on your computer or a private Linux VM you provide. Daymark does not include a hosted VM, background browser, external account integrations, or team accounts.</p></details>
+<div class="product" id="demo"><div class="window" aria-label="Interactive Daymark workbench">
+<div class="chrome"><div class="windowdots" aria-hidden="true"><i></i><i></i><i></i></div><span>Daymark Workbench</span><span class="chrome-label"><i></i>Interactive demo</span></div>
+<div class="interior">
+<aside class="sidebar" aria-label="Example teammates"><p class="pane-label">Teammates</p><div class="teammates" role="group" aria-label="Pick an example teammate">
+<button type="button" class="teammate current" data-case="0" aria-pressed="true"><span class="avatar fern" aria-hidden="true"><i></i></span><span><strong>Project desk</strong><small>Follow-ups</small></span></button>
+<button type="button" class="teammate" data-case="1" aria-pressed="false"><span class="avatar mica" aria-hidden="true"><i></i></span><span><strong>Reading room</strong><small>Briefs</small></span></button>
+<button type="button" class="teammate" data-case="2" aria-pressed="false"><span class="avatar nova" aria-hidden="true"><i></i></span><span><strong>Study desk</strong><small>Reading digests</small></span></button>
+</div><div class="localstatus"><svg aria-hidden="true"><use href="#files"/></svg><span><strong>Local workspace</strong><small>Sample data only</small></span></div></aside>
+<div class="center">
+<div class="casehead"><div class="casename"><span id="case-avatar" class="avatar fern" aria-hidden="true"><i></i></span><div><strong id="case-name">Project desk</strong><small id="case-job">Follow-ups · Local task</small></div></div><span id="phase" class="phase">Draft</span></div>
+<div class="conversation">
+<div class="message"><span class="initial" aria-hidden="true">Y</span><div><p class="mini-label">You · Example request</p><p id="sample-prompt">Pull out the next steps from these meeting notes.</p></div></div>
+<div class="message response" id="sample-content" aria-live="polite" aria-atomic="true"><span class="mark"><img src="mark.svg" width="23" height="23" alt=""></span>
+<div><p class="mini-label" id="speaker">Project desk</p><h2 id="sample-title">I can stage a follow-up list.</h2><p id="sample-desc">This job uses only the lines you’ve provided here.</p>
+<div class="attachment"><p id="paper-title">Supplied notes</p><ul id="lines"><li>We reviewed the prototype.</li><li>TODO: Share the revised sketch.</li><li>Action: Book a test session.</li></ul></div></div></div>
+<div class="demo-actions"><button id="advance" class="button advance" type="button">Stage job <svg aria-hidden="true"><use href="#arrow"/></svg></button><button id="decline" class="text-button" type="button" hidden>Decline</button><button id="reset" class="text-button" type="button" hidden>Reset</button></div>
+<noscript><p>Enable JavaScript to try the simulation.</p></noscript>
+</div></div>
+<aside class="context" aria-label="Context and task progress">
+<p class="pane-label">Context</p><p class="memory-note"><svg aria-hidden="true"><use href="#files"/></svg><span><strong>Saved memory</strong><q id="memory">Keep actions in the order they were raised.</q></span></p>
+<p class="pane-label stages-name">Task timeline</p><ol class="timeline" aria-label="Task timeline"><li data-step="0" aria-current="step"><i></i><span>Draft</span></li><li data-step="1"><i></i><span>Review</span></li><li data-step="2"><i></i><span>Queue</span></li><li data-step="3"><i></i><span>Result</span></li></ol>
+</aside></div></div>
+<p class="demo-caption"><span><span class="demo-dot"></span> Try a teammate, stage a job, and decide whether it runs.</span><span>Illustration only. No model call or account needed.</span></p></div></section>
+<section class="features shell" id="features" aria-labelledby="features-title"><div class="section-title"><p class="kicker">What’s inside</p><h2 id="features-title">Give each teammate a job.</h2><p>Roles, private memory and a review queue. Start with the work you have in front of you.</p></div>
+<div class="cards">
+<article class="feature-card"><div class="diagram sage"><div class="memory-stack"><span><span class="avatar fern" aria-hidden="true"><i></i></span><b>Project desk</b></span><i></i><i></i><small>↳ Saved memory</small></div></div><h3>Keep separate memories.</h3><p>A project bot remembers how you like follow-ups. The reading bot keeps its own role and history.</p></article>
+<article class="feature-card"><div class="diagram apricot"><div class="schedule"><svg aria-hidden="true"><use href="#clock"/></svg><span><b>Project check-in</b><small>Every Friday</small></span><span class="status">Review</span></div></div><h3>Make routines repeatable.</h3><p>Scheduled routines create a review request while Daymark runs. They don’t silently act or spend.</p></article>
+<article class="feature-card"><div class="diagram iris"><div class="approvals"><svg aria-hidden="true"><use href="#check"/></svg><b>Follow-ups approved</b><div><span>Draft</span><span>Review</span><span>Queued</span></div></div></div><h3>Keep the final say.</h3><p>Review local notes, handoffs and text jobs before they run. Check the outcome or cancel a queued job.</p></article>
 </div></section>
-</main><footer class="shell"><a class="brand" href="#main"><img src="mark.svg" alt="" width="28" height="28">Daymark</a><span>Workbench <b>/</b> Preview 0.2</span><a class="github" href="https://github.com/sivasaiboggu/daymark-workbench">View on GitHub ↗</a></footer>
+<section class="models" aria-labelledby="models-title"><div class="shell model-list"><div class="section-title"><p class="kicker">Choose where it runs</p><h2 id="models-title">Local by default.</h2><p>Start with no account. Add a provider only if you want one.</p></div><div class="model-items">
+<article><span>01</span><h3>Worksheet</h3><p>Try the workbench without a model. Rules turn your text into a checklist. It’s not AI.</p></article>
+<article><span>02</span><h3>Ollama</h3><p>Install Ollama separately for local model chat. Download the model once, then use it without an API key.</p></article>
+<article><span>03</span><h3>Your OpenAI key</h3><p>Optional cloud chat. Keep the key on the server and approve each send. Provider charges may apply.</p></article>
+</div></div></section>
+<section class="setup shell" id="setup" aria-labelledby="setup-title"><div class="setup-content"><p class="kicker">Getting started</p><h2 id="setup-title">Put Daymark on your desk.</h2><p>Install the workbench, pick a teammate, and try a worksheet or connect a local model.</p>
+<a class="button primary download" role="button" aria-disabled="true" aria-describedby="release-bottom"><svg aria-hidden="true"><use href="#win"/></svg>Download for Windows<svg class="end" aria-hidden="true"><use href="#down"/></svg></a><p id="release-bottom" class="release-note">The public Windows installer isn’t available yet.</p></div>
+<div class="faq">
+<details open><summary>What happens after downloading?</summary><p>The .exe does not start automatically. On your Windows PC, open the downloaded installer and follow its prompts.</p></details>
+<details><summary>How do I try local AI chat?</summary><p><a href="https://ollama.com/download">Install Ollama</a> separately, run <code>ollama pull qwen2.5:0.5b</code>, then use Setup → Check local connection in Daymark. No API key is needed.</p></details>
+<details><summary>Where are my notes and jobs stored?</summary><p>On the computer running Daymark. The database isn’t encrypted by Daymark. Keep this single-user preview private and don’t expose it on the public internet.</p></details>
+<details><summary>What can the worker actually run?</summary><p>It turns text you provide into briefs, follow-ups or reading digests. It isn’t a browser, shell or external account integration. It runs on your PC or a private Linux VM you provide; no hosted computer is included.</p></details>
+</div></section>
+</main>
+<footer class="shell foot"><a class="brand" href="#home"><img src="mark.svg" width="25" height="25" alt="">daymark<span>.</span></a><p>Workbench · Preview 0.2</p><a class="footer-source github" href="https://github.com/sivasaiboggu/daymark-workbench">View on GitHub ↗</a></footer>
 </body></html>
