@@ -23,3 +23,22 @@ The three-stop hero walks through a private-editor sorting job using three inven
 To repeat the example, submit the three lines `Tide chart`, `Field map`, `Compass card` under **Tasks → Private editor · sort lines** on a configured private Linux worker. Approve the exact input, open the resulting task and download the document. It should contain the same three lines in reverse order for this input, starting with `Compass card`. No credentials or live account were used.
 
 For optional browser coverage, install Python Playwright and its Chromium. Run `python tests/field_guide_browser.py` from this directory, or pass `--browser /path/to/chromium`. It serves the site on loopback and blocks off-origin requests. `--captures DIRECTORY` saves the desktop and mobile previews.
+
+## Dispatch Ledger redesign
+
+Three directions considered: a dense control room (too close to a desktop control app), a pale paper cabinet (too close to the prior Daymark), and a printed Dispatch Ledger (chosen). The ledger puts a schedule, a decision, the worker and a result in one visual thread. [Rakazo](https://rakazo.com/) made the case for showing the work early; [FreeDive](https://larrywg.github.io/freedive/) suggested letting the reader inspect states without playing a video. [Siteinspire](https://www.siteinspire.com/), [Codrops](https://tympanus.net/codrops/) and [Lapa Ninja](https://www.lapa.ninja/) informed editorial composition and how quickly the page should get to the work. No reference assets, code or layouts were copied.
+
+The scripted walkthrough never runs a Daymark task. In the app, a schedule puts a reminder in Review while Daymark is running. It does not create or approve the editor job automatically. Review is an actual workbench screenshot; Schedule, Worker and the downloadable sample are clearly labeled illustrations. The animation waits at Review until the visitor chooses **Show approved run**; they can pause, reset or choose a stop at any time. Reduced motion replaces timed progress with discrete presses. The four native radio inputs keep arrow-key and no-JavaScript inspection intact.
+
+### Pre-release design critique, highest impact first
+
+1. The old top half read like a generic warm software site. The dispatch masthead gives Daymark a recognizable editorial identity.
+2. The headline described work in abstract terms. The new headline states the meaningful distinction: the operator decides.
+3. Static tabs hid why the work began. The first stop now shows a routine and the approval gate; playback visibly waits at that gate.
+4. Scheduling must never imply execution. The routine asks for review and the operator separately stages a job.
+5. Graphics must prove something. The approval is a true product capture, and the result has an inspectable text file.
+6. The main first action needed to be usable now. It opens the sandbox; setup opens the public repo. No public EXE is fabricated.
+7. Dense desktop widgets need space on mobile. The guide stacks, state targets remain touch-sized, and decision copy stays out of the image.
+8. Timing must never control access. Direct state selection, keyboard, pause, reset and reduced motion work without waiting for transitions.
+9. Lower blocks need a reason to exist. They now explain roles, repeatable routines, model choice and how to start from source in that order.
+10. Visual polish must not add third-party requests. Graphics are local HTML/CSS, a local WebP and the existing SVG; no remote fonts, trackers, extra library or network calls.

@@ -106,13 +106,23 @@ test("the workflow art is local and effects import no fonts, analytics, or new n
   assert(!story.includes("fetch("));assert(!js.includes("fetch("));assert(!art.includes("<image"));assert(!art.includes("<script"));
 });
 
-test("field guide is three independently inspectable local scenes, with honest sample and release descriptions",()=>{
-  for (const name of ['review','worker','result']){
+test("field guide is four independently inspectable local scenes, with honest sample and release descriptions",()=>{
+  for (const name of ['schedule','review','worker','result']){
     assert.match(html,new RegExp('name="guide-stop" value="'+name+'"'));
     assert.match(html,new RegExp('class="guide-scene '+name+'-scene"'));
   }
-  assert(html.includes('this page does not start a session.'));
+  assert(html.includes('this page does not run a job.'));
   assert(html.includes('class="button primary try-workbench" href="#demo"'));
   assert(html.includes('no hosted VM'));
   assert.equal(fs.readFileSync("dist/field-notes-sorted.txt","utf8"),"Compass card\nField map\nTide chart\n");
+});
+
+test("the scheduled walkthrough is separate from the sample sandbox and approval remains explicit",()=>{
+  assert.match(html,/A routine puts a note in Review while Daymark runs/);
+  assert.match(html,/id="ledger-play"/);
+  assert.match(html,/id="ledger-reset"/);
+  assert.equal((html.match(/name="guide-stop"/g)||[]).length,4);
+  const ledger=fs.readFileSync("dist/ledger.js","utf8");
+  assert(!ledger.includes("fetch("));
+  assert.match(ledger,/index === 1/);
 });

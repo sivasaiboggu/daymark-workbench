@@ -28,7 +28,7 @@
   const release=root.DAYMARK_RELEASE||{}, file=directAsset(release.windows,root.location.href);
   const visibility=release.repositoryPublic===true?"":" GitHub repository is private.";
   all(".release-note").forEach(n=>n.textContent=(file?(release.installerNote||"Windows .exe. Open it after downloading."):"The public Windows installer isn’t available yet.")+visibility);
-  all(".github").forEach(n=>n.setAttribute("aria-label","View Daymark on GitHub."+visibility));
+  if(visibility)all(".github").forEach(n=>n.setAttribute("aria-label","View Daymark on GitHub."+visibility));
   if(file)all(".download").forEach(n=>{n.hidden=false;n.href=file;n.setAttribute("download","");n.removeAttribute("aria-disabled");n.removeAttribute("role");});
 
   const reduced=()=>root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
